@@ -4,6 +4,7 @@
 """
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,13 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = ""
     EMBEDDING_MODEL: str = ""
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        # วางค่าในหน้าเว็บของแพลตฟอร์มมักติดขึ้นบรรทัด/แท็บมาด้วย -> header ของ API พัง
+        # ("Forbidden control character detected in headers" บน Render 2026-10-17)
+        return v.strip() if isinstance(v, str) else v
+
     @property
     def migrator_url(self) -> str:
         # ก่อนแยก role ครั้งแรก DATABASE_URL ยังเป็น owner อยู่
@@ -65,6 +73,9 @@ class Settings(BaseSettings):
         for k in ("DATABASE_URL", "GEMINI_API_KEY", "LLM_MODEL_PRIMARY", "EMBEDDING_MODEL"):
             if not getattr(self, k).strip():
                 p.append(f"{k} ว่าง")
+        for k in ("DATABASE_URL", "REDIS_URL", "GEMINI_API_KEY", "JWT_SECRET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ADMIN_CHAT_ID", "ALLOWED_ORIGIN"):
+            if any(c.isspace() or ord(c) < 32 for c in getattr(self, k)):
+                p.append(f"{k} มีช่องว่าง/อักขระที่มองไม่เห็นอยู่ข้างใน (วางค่าใหม่)")  # ไม่พิมพ์ค่าออกมา
         return p
 
 

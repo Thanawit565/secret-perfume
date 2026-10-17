@@ -24,5 +24,11 @@ def test_bad_prod_configs_are_caught():
     assert any("GEMINI_API_KEY" in p for p in s(GEMINI_API_KEY="").prod_problems())
 
 
+def test_pasted_whitespace_is_stripped_and_inner_control_chars_caught():
+    assert s(GEMINI_API_KEY="AQ.key123\n").GEMINI_API_KEY == "AQ.key123"
+    assert s(GEMINI_API_KEY="  AQ.key123\t\r\n").prod_problems() == []
+    assert any("GEMINI_API_KEY" in p for p in s(GEMINI_API_KEY="AQ.key\n123").prod_problems())
+
+
 def test_dev_is_not_checked():
     assert s(ENV="dev", JWT_SECRET="").prod_problems() == []
