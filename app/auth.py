@@ -19,7 +19,9 @@ from app.db import get_conn
 from app.ratelimit import _redis
 
 log = logging.getLogger("auth")
-_hasher = PasswordHasher()
+# ค่าแนะนำขั้นต่ำของ OWASP (argon2id m=19 MiB, t=2, p=1) — ค่าเริ่มต้นของไลบรารีใช้ 64 MiB ต่อครั้ง
+# ซึ่งดัน RAM ของ Render ฟรี (512 MB) จนล่มตอนล็อกอิน (2026-10-17) · hash เดิมยังตรวจได้ และถูก hash ใหม่ตอนล็อกอินสำเร็จ
+_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-real-password")
 TOKEN_TTL = timedelta(minutes=30)
 LOCK_AFTER, LOCK_WINDOW_S = 5, 15 * 60
@@ -73,6 +75,8 @@ async def login(conn: psycopg.Connection, email: str, password: str) -> dict:
         await _record_failure(email)
         raise HTTPException(401, detail="อีเมลหรือรหัสผ่านไม่ถูกต้อง")
     await _clear_failures(email)
+    if _hasher.check_needs_rehash(user["password_hash"]):
+        conn.execute("UPDATE admin_users SET password_hash = %s WHERE id = %s", (_hasher.hash(password), user["id"]))
     audit(conn, user["id"], "auth.login", f"admin_user:{user['id']}")  # ไม่เก็บอีเมลใน audit_log (ลบ/แก้ไม่ได้)
     now = datetime.now(UTC)
     token = jwt.encode({"sub": str(user["id"]), "role": user["role"], "iat": now, "exp": now + TOKEN_TTL},

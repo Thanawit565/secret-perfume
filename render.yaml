@@ -13,6 +13,8 @@ services:
     envVars:
       - key: ENV
         value: prod
+      - key: WORKER_IN_API        # worker อยู่ใน process เดียวกับ API (RAM 512 MB ไม่พอสอง process)
+        value: "true"
       - key: DATABASE_URL       # Neon role app_runtime เท่านั้น (ห้ามใช้ owner/MIGRATOR)
         sync: false
       - key: REDIS_URL          # Upstash แบบ rediss://

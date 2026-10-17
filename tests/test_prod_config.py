@@ -30,5 +30,21 @@ def test_pasted_whitespace_is_stripped_and_inner_control_chars_caught():
     assert any("GEMINI_API_KEY" in p for p in s(GEMINI_API_KEY="AQ.key\n123").prod_problems())
 
 
+def test_worker_runs_in_api_process_on_prod_by_default():
+    assert s().worker_in_api is True  # Render RAM 512 MB: process เดียว
+    assert s(ENV="dev").worker_in_api is False  # dev รัน arq แยกเหมือนเดิม
+    assert s(WORKER_IN_API=False).worker_in_api is False
+
+
+def test_password_hasher_uses_low_memory_params_and_rehashes_old():
+    from argon2 import PasswordHasher
+
+    from app.auth import _hasher, hash_password
+    assert _hasher.memory_cost <= 19456
+    old = PasswordHasher().hash("x" * 20)  # ค่าเริ่มต้นเดิม 64 MiB
+    assert _hasher.check_needs_rehash(old) and not _hasher.check_needs_rehash(hash_password("x" * 20))
+    _hasher.verify(old, "x" * 20)  # hash เดิมยังล็อกอินได้
+
+
 def test_dev_is_not_checked():
     assert s(ENV="dev", JWT_SECRET="").prod_problems() == []

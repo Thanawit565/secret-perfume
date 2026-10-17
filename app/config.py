@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     HANDOFF_SLA_TEXT: str = "ภายใน 24 ชั่วโมง"
     PAYMENT_MODE: str = "mock"  # mock | promptpay
     ALLOWED_ORIGIN: str = "http://localhost:4321"
+    # worker อยู่ใน process เดียวกับ API ประหยัด RAM — ไม่ตั้ง = เปิดเองเมื่อ ENV=prod (ไม่ต้องพึ่งการ sync ของ Blueprint)
+    WORKER_IN_API: bool | None = None
+
+    @property
+    def worker_in_api(self) -> bool:
+        return self.WORKER_IN_API if self.WORKER_IN_API is not None else not self.is_dev
 
     # Dev only
     OLLAMA_BASE_URL: str = "http://localhost:11434"

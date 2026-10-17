@@ -6,7 +6,7 @@ import { checker, launch } from './cdp.mjs';
 
 const MARKER = `e2echat${randomBytes(4).toString('hex')}`;  // ติดในทุกข้อความ เพื่อลบ chat_logs ที่สร้างหลังจบ
 
-const WEB = 'http://localhost:4321';
+const WEB = process.env.E2E_WEB ?? 'http://localhost:4321';  // เว็บจริง: E2E_WEB=https://secret-perfume.pages.dev
 const SHOTS = new URL('../eval_results/m3_screens/', import.meta.url);
 const { check, done } = checker();
 const b = await launch();

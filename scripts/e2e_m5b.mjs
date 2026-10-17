@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checker, launch } from './cdp.mjs';
 
-const WEB = 'http://localhost:4321';
+const WEB = process.env.E2E_WEB ?? 'http://localhost:4321';  // เว็บจริง: E2E_WEB=https://secret-perfume.pages.dev
 const SHOTS = new URL('../eval_results/m5b_screens/', import.meta.url);
 const S = JSON.parse(readFileSync(join(tmpdir(), 'secret-perfume-e2e-admin.json'), 'utf8'));
 const CONTACT = `line: e2e${S.run}`;
