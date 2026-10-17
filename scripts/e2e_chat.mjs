@@ -11,7 +11,8 @@ const SHOTS = new URL('../eval_results/m3_screens/', import.meta.url);
 const { check, done } = checker();
 const b = await launch();
 
-const pressed = (tier) => b.js(`[...document.querySelectorAll('[data-testid="tier-${tier}"] button[aria-pressed="true"]')].map(b => b.dataset.slug).sort().join(',')`);
+// builder แบบทีละขั้นเห็นชั้นเดียวต่อครั้ง -> อ่านสูตรปัจจุบันจากแผงขวด (2026-10-18)
+const pressed = (tier) => b.js(`(document.querySelector('[data-testid="bottle-panel"]')?.dataset['${tier}'] ?? '').split(',').filter(Boolean).sort().join(',')`);
 const suggest = (slug) => b.js(`(() => { const x = [...document.querySelectorAll('[data-suggest="${slug}"]')].pop(); return x ? x.dataset.status + '|' + x.disabled : null })()`);
 async function ask(text) {
   const before = await b.js(`document.querySelectorAll('[data-answer-type]').length`);

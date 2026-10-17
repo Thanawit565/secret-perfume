@@ -56,7 +56,7 @@ def cleanup(order_ids=(), blend_ids=(), sessions=(), privacy_ids=()):
 
 # ---------------- purge_expired_data ----------------
 def test_purge_removes_only_expired_and_is_idempotent():
-    old_order, old_blend = make_order(days_until_delete=-1)
+    old_order, old_blend = make_order(days_until_delete=-2)  # -2: วันที่เครื่อง (ไทย) นำวันที่ DB (UTC) ได้ถึง 1 วันหลังเที่ยงคืน
     new_order, new_blend = make_order(days_until_delete=30)
     old_s, new_s, closed_old_s = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     with connect() as c:

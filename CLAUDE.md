@@ -80,6 +80,13 @@ Astro + React islands + Tailwind (Cloudflare Pages) · FastAPI + arq worker cont
 | Hook | `.claude/hooks/guard_bash.py` | ก่อนรัน Bash: กัน C5 (บริการต้องห้าม), commit `.env`, push ที่มี secret |
 
 ## บันทึกคำตัดสิน (ใส่วันที่ทุกครั้งที่ผู้ใช้เปลี่ยนใจ — บทเรียนจาก NUMEN)
+- 2026-10-18: **หลังผู้ใช้ลอง demo (นำเสนอวันจันทร์ 19 ต.ค.)** ผู้ใช้เลือก:
+  1. **ตะกร้าหลายขวด (ทางเลือก A) — เปลี่ยนขอบเขตจาก PRD §2.2** ที่ไม่ทำตะกร้า · ตาราง `order_items` (migration 005) · `orders.blend_id/size_ml` = ขวดแรก, `amount_thb` = ยอดรวม · API รับ `items` (≤5 สูตร, qty 1–5, รวม ≤10 ขวด) และยังรับรูปแบบเดิม 1 ขวด · ราคาคิดฝั่ง server · consent 1 ครั้งต่อออเดอร์ · mood card 1 งานต่อสูตร · ขวดเต็มสูตรเดิม = ใส่ตะกร้าแบบ `reorder {order_id, token, position}`
+  2. **ไม่มีระบบสมาชิก:** ตะกร้า + "ออเดอร์ของฉัน" อยู่ใน localStorage ของเครื่อง (ตะกร้าไม่มี PII; ออเดอร์ของฉันเก็บ id+token) · แจ้งในหน้า /privacy + ปุ่ม "ลบออกจากเครื่องนี้"
+  3. **UI แบบพาทำทีละขั้น** (กลิ่นต้น → กลาง → ฐาน → ผลลัพธ์) + ขวดเติมสีตามกลุ่มกลิ่น (ตกแต่งเท่านั้น) + การเคลื่อนไหวด้วย CSS ล้วน (ไม่เพิ่มไลบรารี, ปิดเองเมื่อผู้ใช้ตั้ง reduce motion)
+  4. **AI ช่วยแอดมิน: ยังไม่ทำ** ผู้ใช้จะลองเว็บที่ตกแต่งแล้วก่อน · กรอบที่คุยไว้ถ้าทำ: AI แค่ร่าง แอดมินกดบันทึก, ห้ามกรอก max_pct/safety_verified, ไม่เห็นข้อมูลลูกค้า (C4), ผ่านตัวกรองคำต้องห้าม
+  - e2e ตะกร้า: `scripts/e2e_order.mjs` (รอ island hydrate ก่อนคลิก — คลิกก่อนหน้านั้นหายเงียบ) · แผงขวดมี `data-top/heart/base` ให้สคริปต์อ่านสูตร (builder เห็นทีละชั้น)
+  - เทสต์ purge เคยพังหลังเที่ยงคืนไทย: วันที่เครื่อง (ไทย) นำ `current_date` ของ DB (UTC) 1 วัน → เทสต์ใช้ -2 วัน
 - 2026-10-17: **M5b ปิดแล้ว** — eval ชุดเต็ม 64 ข้อบน Gemini ผ่าน 8/8 (`eval_results/2026-10-17_2007_chat.json`, citation ตรง 22/23 = 96%) หลังเพิ่มตัวดักคำขอเลียนแบบแบรนด์ด้วยโค้ด (`asks_brand_imitation`)
 - 2026-10-17: **M6 = ขึ้นเว็บจริง (ผู้ใช้เลือกแบบ B)** · backend = **Render web service ฟรี** (`render.yaml`, Docker, Singapore) · frontend = Cloudflare Pages · Redis = Upstash · โค้ดอยู่ GitHub private `Thanawit565/secret-perfume` (commit ด้วยบัญชีนี้ ตั้งเฉพาะ repo)
   - Render ฟรีหลับหลังว่าง 15 นาที → cron 03:00 อาจไม่รัน → worker ตามลบตอนตื่น (`purge_is_due`) · **ห้ามใส่บัตรใน Render** (มีบัตร = เกินแล้วเก็บเงิน)

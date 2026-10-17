@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { getBlendConfig, getOrder, payMock, type BlendConfig, type OrderView } from '../lib/api';
+import { getBlendConfig, getOrder, payMock, type BlendConfig, type OrderItemView, type OrderView } from '../lib/api';
+import { addToCart, saveOrder } from '../lib/cart';
 import { TIER_TH } from '../lib/labels';
-import OrderForm from './OrderForm';
+import Bottle from './Bottle';
 
 // หน้าออเดอร์ของลูกค้า (/order?id=&t=) — เปิดได้ด้วย token เท่านั้น (§21.4)
-// mood card เขียนโดย job ใน queue หลังสั่ง -> หน้านี้ถามซ้ำจนกว่าจะได้ (ไม่เกิน ~2 นาที)
+// mood card เขียนโดย job ใน queue หลังสั่ง (1 ใบต่อสูตร) -> หน้านี้ถามซ้ำจนกว่าจะได้ครบ (ไม่เกิน ~2 นาที)
 
 const STATUS_TH = { new: 'รอชำระเงิน', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
+const STATUS_STEP = { new: 0, paid: 1, mixing: 2, shipped: 3 } as const;
 const TONE_TH = { cool: 'โทนเย็น', neutral: 'โทนกลาง', warm: 'โทนอุ่น' } as const;
+const TIER_COLOR = { top: '#f2c94c', heart: '#e8a0b8', base: '#a0714f' } as const;
 
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'ok'; order: OrderView };
 
@@ -17,6 +20,7 @@ export default function OrderPage() {
   const [config, setConfig] = useState<BlendConfig | null>(null);
   const [paying, setPaying] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [carted, setCarted] = useState<Record<number, string>>({});
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -31,8 +35,9 @@ export default function OrderPage() {
       getOrder(id, t)
         .then((o) => {
           if (!o) return setState({ kind: 'missing' });
+          saveOrder(id, t); // เก็บไว้ใน "ออเดอร์ของฉัน" ของเครื่องนี้
           setState({ kind: 'ok', order: o });
-          if (!o.mood_card && tries++ < 24) timer = setTimeout(load, 5000);
+          if (o.items.some((i) => !i.mood_card) && tries++ < 24) timer = setTimeout(load, 5000);
         })
         .catch(() => setState({ kind: 'error' }));
     load();
@@ -44,7 +49,7 @@ export default function OrderPage() {
   if (state.kind === 'error') return <p className="text-red-700">โหลดออเดอร์ไม่สำเร็จ ลองรีเฟรชอีกครั้ง</p>;
 
   const o = state.order;
-  const m = o.blend.metrics;
+  const allMood = o.items.every((i) => i.mood_card);
 
   async function pay() {
     if (!cred) return;
@@ -59,65 +64,133 @@ export default function OrderPage() {
     setCopied(true);
   }
 
+  function reorderFull(item: OrderItemView) {
+    if (!cred) return;
+    const r = addToCart({
+      size: 'full', accept_clash: item.blend.metrics.clash_pairs.length > 0,
+      reorder: { order_id: cred.id, token: cred.t, position: item.position },
+      label: { names: item.blend.ratios.ingredients.map((i) => i.name_th), tone_label: item.blend.metrics.tone_label,
+        stars: item.blend.metrics.harmony_stars, perfume_name: item.mood_card?.perfume_name ?? null,
+        colors: item.blend.ratios.ingredients.map((i) => TIER_COLOR[i.tier]) },
+    });
+    setCarted((c) => ({ ...c, [item.position]: r.ok ? 'ok' : r.reason }));
+  }
+
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_22rem]" data-testid="order" data-status={o.status} data-has-mood={o.mood_card ? 'yes' : 'no'}>
+    <div className="grid gap-8 lg:grid-cols-[1fr_20rem]" data-testid="order" data-status={o.status} data-has-mood={allMood ? 'yes' : 'no'}>
       <div className="space-y-6">
-        <section className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          บันทึกลิงก์หน้านี้ไว้ — เป็นทางเดียวที่จะกลับมาดูออเดอร์และสั่งสูตรเดิมซ้ำ
-          <button type="button" onClick={copy} className="ml-2 rounded border border-amber-400 px-2 py-0.5 text-xs">{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button>
+        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>เก็บลิงก์หน้านี้ไว้ — ใช้กลับมาดูออเดอร์ (เครื่องนี้จำไว้ใน "ออเดอร์ของฉัน" ให้ด้วย)</span>
+          <button type="button" onClick={copy} className="rounded-full border border-amber-400 px-3 py-0.5 text-xs">{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button>
         </section>
 
-        <section className="rounded border border-stone-200 bg-white p-5" data-testid="mood-card">
-          {o.mood_card ? (
-            <>
-              <p className="text-xs uppercase tracking-wide text-stone-500">น้ำหอมของคุณ</p>
-              <h2 className="mt-1 text-2xl font-semibold">{o.mood_card.perfume_name}</h2>
-              <p className="mt-3 leading-relaxed text-stone-700">{o.mood_card.mood_text_th}</p>
-            </>
-          ) : (
-            <p className="text-stone-500">กำลังเขียนการ์ดอารมณ์และตั้งชื่อน้ำหอมให้สูตรของคุณ…</p>
-          )}
-          <p className="mt-4 text-sm text-stone-600">
-            {TONE_TH[m.tone_label]} · ความแรง {m.intensity}/5 · ความติดทน {m.longevity}/5 ·{' '}
-            <span className="text-amber-600">{'★'.repeat(m.harmony_stars)}{'☆'.repeat(5 - m.harmony_stars)}</span>
-          </p>
-        </section>
-
-        <section>
-          <h2 className="font-semibold">สูตร</h2>
-          <table className="mt-2 w-full max-w-md text-left text-sm">
-            <tbody>
-              {o.blend.ratios.ingredients.map((i) => (
-                <tr key={i.slug}><td className="text-stone-500">{TIER_TH[i.tier]}</td><td>{i.name_th}</td><td className="text-right tabular-nums">{i.pct}%</td></tr>
-              ))}
-              <tr className="text-stone-500"><td /><td>แอลกอฮอล์</td><td className="text-right tabular-nums">{o.blend.ratios.alcohol_pct}%</td></tr>
-            </tbody>
-          </table>
-        </section>
+        {o.items.map((item, n) => (
+          <ItemCard key={item.position} item={item} n={n} total={o.items.length}
+            canReorderFull={!!config && item.size_ml !== config.sizes_ml.full} carted={carted[item.position]} onReorder={() => reorderFull(item)} />
+        ))}
       </div>
 
-      <aside className="h-fit space-y-4 rounded border border-stone-200 bg-white p-4 text-sm">
+      <aside className="h-fit space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm shadow-sm lg:sticky lg:top-4">
         <div>
           <p className="text-xs text-stone-500">ออเดอร์ #{o.id.slice(0, 8)}</p>
           <p className="mt-1 text-lg font-semibold" data-testid="order-status">{STATUS_TH[o.status]}</p>
-          <p className="text-stone-600">{o.size_ml} ml · {o.amount_thb.toLocaleString('th-TH')} บาท (ราคาตัวอย่าง)</p>
-          <p className="text-stone-600">ติดต่อ: {o.customer_name} · {o.contact_hint}</p>
+          <ol className="mt-2 flex gap-1">
+            {(Object.keys(STATUS_TH) as (keyof typeof STATUS_TH)[]).map((s) => (
+              <li key={s} className={'h-1.5 flex-1 rounded-full transition-colors duration-500 ' + (STATUS_STEP[s] <= STATUS_STEP[o.status] ? 'bg-herb-600' : 'bg-stone-200')} />
+            ))}
+          </ol>
+          <ul className="mt-3 space-y-1 text-stone-600">
+            {o.items.map((i, n) => (
+              <li key={i.position} className="flex justify-between gap-2">
+                <span>{i.mood_card?.perfume_name ?? `สูตรที่ ${n + 1}`} · {i.size_ml} ml ×{i.qty}</span>
+                <span className="tabular-nums">{(i.unit_price_thb * i.qty).toLocaleString('th-TH')}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 flex justify-between border-t border-stone-200 pt-2 font-semibold">
+            <span>รวม {o.bottles} ขวด</span><span className="tabular-nums">{o.amount_thb.toLocaleString('th-TH')} บาท</span>
+          </p>
+          <p className="text-xs text-stone-500">ราคาตัวอย่าง · ติดต่อ: {o.customer_name} · {o.contact_hint}</p>
         </div>
 
         {o.status === 'new' && o.payment_mode === 'mock' && (
-          <button type="button" onClick={pay} disabled={paying} className="w-full rounded bg-stone-900 px-3 py-2 text-white disabled:bg-stone-300" data-testid="pay-mock">
+          <button type="button" onClick={pay} disabled={paying} data-testid="pay-mock"
+            className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-900 disabled:bg-stone-300">
             {paying ? 'กำลังจำลอง…' : 'จำลองการชำระเงิน (ไม่มีการเก็บเงินจริง)'}
           </button>
         )}
+        {o.status !== 'new' && <p className="anim-fade-up rounded-xl bg-herb-50 p-3 text-herb-900">ขอบคุณที่สั่ง! ทีมงานจะติดต่อกลับตามช่องทางที่ให้ไว้</p>}
 
-        {o.size_ml !== config?.sizes_ml.full && config && cred && (
-          <div className="border-t border-stone-200 pt-4" data-testid="reorder">
-            <p className="mb-2 font-semibold">ชอบไหม? สั่งขวดเต็มสูตรเดิม</p>
-            <OrderForm size="full" sizeMl={config.sizes_ml.full} priceThb={config.price_thb.full}
-              source={{ reorder: { order_id: cred.id, token: cred.t } }} />
-          </div>
-        )}
+        <div className="flex flex-wrap gap-3 border-t border-stone-200 pt-4">
+          <a href="/my-orders" className="text-herb-800 underline">ออเดอร์ของฉัน</a>
+          <a href="/builder" className="text-herb-800 underline">ปรุงสูตรใหม่</a>
+        </div>
       </aside>
     </div>
+  );
+}
+
+function ItemCard({ item, n, total, canReorderFull, carted, onReorder }: {
+  item: OrderItemView; n: number; total: number; canReorderFull: boolean; carted?: string; onReorder: () => void;
+}) {
+  const m = item.blend.metrics;
+  const layers = (['base', 'heart', 'top'] as const)
+    .map((t) => ({ key: t, colors: [TIER_COLOR[t]], share: item.blend.ratios.ingredients.filter((i) => i.tier === t).reduce((s, i) => s + i.pct, 0) }))
+    .filter((l) => l.share > 0);
+  return (
+    <section className="anim-fade-up overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" style={{ animationDelay: `${n * 100}ms` }}
+      data-testid="mood-card" data-item={item.position}>
+      <div className="flex gap-4 bg-gradient-to-br from-herb-50 via-cream to-amber-50 p-5">
+        <div className="hidden h-[6.75rem] w-16 shrink-0 sm:block">
+          <div className="w-32 origin-top-left scale-50"><Bottle layers={layers} bubbles /></div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs tracking-wide text-stone-500">
+            น้ำหอมของคุณ{total > 1 ? ` · ขวดที่ ${n + 1}` : ''} · {item.size_ml} ml ×{item.qty}
+          </p>
+          {item.mood_card ? (
+            <>
+              <h2 className="anim-reveal mt-1 text-2xl font-semibold text-herb-900">{item.mood_card.perfume_name}</h2>
+              <p className="anim-fade-up mt-3 leading-relaxed text-stone-700" style={{ animationDelay: '900ms' }}>{item.mood_card.mood_text_th}</p>
+            </>
+          ) : (
+            <div className="mt-2 space-y-2" aria-live="polite">
+              <p className="text-stone-500">กำลังตั้งชื่อและเขียนการ์ดอารมณ์ให้สูตรนี้…</p>
+              <div className="h-6 w-2/3 overflow-hidden rounded bg-stone-200/70"><div className="shimmer h-full w-full" /></div>
+              <div className="h-4 w-full overflow-hidden rounded bg-stone-200/70"><div className="shimmer h-full w-full" /></div>
+            </div>
+          )}
+          <p className="mt-4 text-sm text-stone-600">
+            {TONE_TH[m.tone_label]} · ความแรง {m.intensity}/5 · ความติดทน {m.longevity}/5 ·{' '}
+            <span className="text-amber-500">{'★'.repeat(m.harmony_stars)}{'☆'.repeat(5 - m.harmony_stars)}</span>
+          </p>
+        </div>
+      </div>
+      <details className="border-t border-stone-200 px-5 py-3 text-sm">
+        <summary className="cursor-pointer text-stone-700">ดูสูตร</summary>
+        <table className="mt-2 w-full max-w-md text-left">
+          <tbody>
+            {item.blend.ratios.ingredients.map((i) => (
+              <tr key={i.slug}><td className="text-stone-500">{TIER_TH[i.tier]}</td><td>{i.name_th}</td><td className="text-right tabular-nums">{i.pct}%</td></tr>
+            ))}
+            <tr className="text-stone-500"><td /><td>แอลกอฮอล์</td><td className="text-right tabular-nums">{item.blend.ratios.alcohol_pct}%</td></tr>
+          </tbody>
+        </table>
+      </details>
+      {canReorderFull && (
+        <div className="border-t border-stone-200 px-5 py-3 text-sm" data-testid="reorder">
+          {carted === 'ok' ? (
+            <p className="anim-fade-up text-herb-800">ใส่ขวดเต็มสูตรนี้ลงตะกร้าแล้ว · <a href="/cart" className="underline" data-testid="go-cart">ไปที่ตะกร้า</a></p>
+          ) : (
+            <>
+              <button type="button" onClick={onReorder} className="rounded-full border border-herb-800 px-4 py-1.5 text-herb-800 hover:bg-herb-50" data-testid="reorder-full">
+                ชอบไหม? ใส่ขวดเต็มสูตรนี้ลงตะกร้า
+              </button>
+              {carted && <span className="ml-2 text-xs text-red-700">{carted}</span>}
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

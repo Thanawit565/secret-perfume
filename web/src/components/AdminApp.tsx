@@ -117,8 +117,8 @@ function Orders({ call }: { call: Call }) {
               <tr key={o.id} data-order={o.id} className={'border-t border-stone-200 ' + (focus === o.id ? 'bg-amber-50' : '')}>
                 <td className="py-1.5 font-mono text-xs">{o.id.slice(0, 8)}</td>
                 <td>{new Date(o.created_at).toLocaleString('th-TH')}</td>
-                <td>{o.size_ml} ml</td>
-                <td>{o.perfume_name ?? '…'}</td>
+                <td className="text-xs">{(o.items?.length ? o.items : [{ size_ml: o.size_ml, qty: 1 }]).map((i, n) => <div key={n}>{i.size_ml} ml ×{i.qty}</div>)}</td>
+                <td>{(o.items?.length ? o.items.map((i) => i.perfume_name ?? '…') : [o.perfume_name ?? '…']).map((p, n) => <div key={n}>{p}</div>)}</td>
                 <td>{o.customer_name} · {o.contact}</td>
                 <td className="text-xs text-stone-500">{o.delete_after}</td>
                 <td data-status={o.status}>{STATUS_TH[o.status]}</td>

@@ -61,8 +61,10 @@ if "--down" in sys.argv:
     check(status(d) == "down", f"ตัวควบคุม: backend ปิด -> สถานะ {status(d)} (ต้องเป็น down)")
     sys.exit(1 if failures else 0)
 
-# 1) ยังไม่เลือก -> incomplete
-check(status(dom("")) == "incomplete", "ยังไม่เลือก -> บอกให้เลือกให้ครบ")
+# 1) ยังไม่เลือก -> เริ่มที่ขั้นกลิ่นต้น และขั้นผลลัพธ์ยังเข้าไม่ได้ (builder แบบทีละขั้น 2026-10-18)
+d = dom("")
+check(bool(re.search(r'data-step="top"[^>]*aria-current="step"', d)), "ยังไม่เลือก -> เริ่มที่ขั้นที่ 1 กลิ่นต้น")
+check(bool(re.search(r'<button[^>]*disabled=""[^>]*data-step="result"', d)), "ยังไม่เลือก -> ขั้นผลลัพธ์ถูกปิด")
 
 # 2) สูตรปกติ: ตัวเลขในหน้า = API
 d = dom("?top=lemongrass&heart=jasmine&base=sandalwood")
@@ -72,7 +74,8 @@ rows = table_rows(d)
 expected = [(i["name_th"], str(i["ml"]), str(i["pct"])) for i in api["ingredients"]] + [("แอลกอฮอล์", str(api["alcohol_ml"]), str(api["alcohol_pct"]))]
 check(rows == expected, f"ตาราง ml/% ตรงกับ API: {rows}")
 stars = "★" * api["metrics"]["harmony_stars"] + "☆" * (5 - api["metrics"]["harmony_stars"])
-check(stars in d, f"ดาว {stars} ตรงกับ API")
+shown = re.search(r'data-testid="stars"[^>]*>((?:<span[^>]*>[★☆]</span>)+)', d)
+check(bool(shown) and re.sub(r"<[^>]+>", "", shown.group(1)) == stars, f"ดาว {stars} ตรงกับ API")
 check('data-testid="clash-warning"' not in d, "ไม่มีคู่ตีกัน -> ไม่มีคำเตือนก่อนสั่ง")
 check("ข้อมูลความปลอดภัยยังไม่ตรวจ (demo)" in d and "ซิทรัล (citral)" in d, "แสดงป้ายความปลอดภัยและสารที่ควรระวัง")
 
@@ -80,16 +83,14 @@ check("ข้อมูลความปลอดภัยยังไม่ต�
 d = dom("?top=lemongrass&heart=citronella&base=vetiver")
 check('data-testid="clash-warning"' in d and "คำเตือนก่อนสั่ง" in d, "คู่ตีกัน (ตะไคร้ + ตะไคร้หอม) -> ขึ้นคำเตือนก่อนสั่ง")
 
-# 4) เลือกเกินช่องไม่ได้: ใส่กลิ่นต้น 3 ตัว -> เหลือ 2 และตัวอื่นถูกปิด
-d = dom("?top=lemongrass,lime,ginger&heart=jasmine&base=sandalwood")
-top = re.search(r'data-testid="tier-top"(.*?)</section>', d, re.S).group(1)
-pressed = re.findall(r'<button[^>]*data-slug="([^"]+)"[^>]*aria-pressed="true"', top)
-buttons = re.findall(r"<button[^>]*>", top)
-disabled = [b for b in buttons if re.search(r'\sdisabled(=""|\s|>)', b)]
-check(len(pressed) == 2, f"กลิ่นต้นเลือกได้สูงสุด 2: เลือกอยู่ {pressed}")
-check(len(disabled) == len(buttons) - 2 and len(buttons) > 2, f"ตัวที่เหลือในกลิ่นต้นถูกปิด {len(disabled)}/{len(buttons) - 2}")
-base = re.search(r'data-testid="tier-base"(.*?)</section>', d, re.S).group(1)
-check(not re.search(r"<button[^>]*\sdisabled", base), "กลิ่นฐาน (ช่องเดียว) ไม่ปิดปุ่ม — คลิกตัวใหม่เพื่อสลับ")
+# 4) เลือกเกินช่องไม่ได้: ใส่กลิ่นต้น 3 ตัว -> เหลือ 2 · เปิดจากลิงก์ที่ขาดกลิ่นกลาง -> พาไปขั้นที่ขาด
+# (ปุ่มที่เหลือในชั้นที่เต็มถูกปิด: ตรวจแบบคลิกจริงใน scripts/e2e_order.mjs)
+d = dom("?top=lemongrass,lime,ginger&base=sandalwood")
+picked = re.search(r'data-testid="bottle-panel"[^>]*data-top="([^"]*)"', d)
+check(bool(picked) and len(picked.group(1).split(",")) == 2, f"กลิ่นต้นเลือกได้สูงสุด 2: เลือกอยู่ {picked.group(1) if picked else None}")
+check(bool(re.search(r'data-step="heart"[^>]*aria-current="step"', d)), "ลิงก์สูตรที่ขาดกลิ่นกลาง -> เปิดที่ขั้นกลิ่นกลาง")
+heart = re.search(r'data-testid="tier-heart"(.*?)</section>', d, re.S)
+check(bool(heart) and not re.search(r"<button[^>]*data-slug[^>]*\sdisabled", heart.group(1)), "ชั้นที่ยังไม่เต็มไม่ปิดปุ่มวัตถุดิบ")
 
 # 5) ขวดเต็ม 30 ml
 d = dom("?top=lemongrass,ginger&heart=jasmine,rose&base=sandalwood&size=full")

@@ -24,7 +24,8 @@ def purge_expired(conn: psycopg.Connection) -> dict[str, int]:
     counts["orders"] = conn.execute("DELETE FROM orders WHERE id = ANY(%s)", (expired,)).rowcount
     counts["blends"] = conn.execute(
         "DELETE FROM blends b WHERE b.created_at < now() - make_interval(days => %s) "
-        "AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.blend_id = b.id)", (BLEND_DAYS,)).rowcount
+        "AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.blend_id = b.id) "
+        "AND NOT EXISTS (SELECT 1 FROM order_items i WHERE i.blend_id = b.id)", (BLEND_DAYS,)).rowcount
     counts["chat_logs"] = conn.execute(
         "DELETE FROM chat_logs WHERE created_at < now() - make_interval(days => %s)", (s.RETENTION_DAYS_CHAT,)).rowcount
     # ตัด consent_id ออกในคำสั่งเดียวกัน — FK handoff_requests.consent_id -> consents ไม่งั้นลบ consent ไม่ได้

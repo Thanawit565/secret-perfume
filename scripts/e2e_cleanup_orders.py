@@ -14,9 +14,10 @@ with connect() as c:
     if any(o["customer_name"] != "ทดสอบ อีทูอี" for o in orders):  # กันลบออเดอร์จริงผิดตัว
         sys.exit("พบออเดอร์ที่ไม่ใช่ของ e2e — ไม่ลบอะไรเลย")
     oids = [o["id"] for o in orders]
-    blends = list({o["blend_id"] for o in orders})
+    blends = list({o["blend_id"] for o in orders} | {r["blend_id"] for r in c.execute(
+        "SELECT blend_id FROM order_items WHERE order_id = ANY(%s)", (oids,))})  # สูตรอื่นในตะกร้า
     n_c = c.execute("DELETE FROM consents WHERE subject_ref = ANY(%s)", ([str(i) for i in oids],)).rowcount
-    n_o = c.execute("DELETE FROM orders WHERE id = ANY(%s)", (oids,)).rowcount
-    n_b = c.execute("DELETE FROM blends b WHERE id = ANY(%s) AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.blend_id = b.id)",
-                    (blends,)).rowcount
+    n_o = c.execute("DELETE FROM orders WHERE id = ANY(%s)", (oids,)).rowcount  # order_items ลบตาม (CASCADE)
+    n_b = c.execute("DELETE FROM blends b WHERE id = ANY(%s) AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.blend_id = b.id) "
+                    "AND NOT EXISTS (SELECT 1 FROM order_items i WHERE i.blend_id = b.id)", (blends,)).rowcount
 print(f"e2e order cleanup: orders {n_o}, consents {n_c}, blends {n_b}")

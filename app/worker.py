@@ -29,6 +29,7 @@ async def requeue_pending(ctx: dict) -> None:
         purge_due = purge_is_due(row["last"], row["now"])
         blends = [r["id"] for r in conn.execute(
             "SELECT DISTINCT b.id FROM blends b JOIN orders o ON o.blend_id = b.id "
+            "OR EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.blend_id = b.id) "
             "WHERE b.mood_text_th IS NULL AND o.created_at > now() - interval '7 days'")]
         orders = [r["id"] for r in conn.execute(
             "SELECT id FROM orders WHERE admin_notified_at IS NULL AND created_at > now() - interval '7 days'")]

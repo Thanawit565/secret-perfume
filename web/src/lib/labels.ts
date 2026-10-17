@@ -32,4 +32,24 @@ export const SAFETY_FLAG_TH: Record<string, string> = {
   eugenol: 'ยูจีนอล (eugenol)',
 };
 
-export const familyTh = (family: string) => family.split('/').map((f) => FAMILY_TH[f] ?? f).join(' · ');
+// สีของกลุ่มกลิ่น — ใช้ตกแต่ง (ขวด/จุดสี) เท่านั้น ไม่ได้บอกคุณสมบัติจริงของวัตถุดิบ
+export const FAMILY_COLOR: Record<string, string> = {
+  citrus: '#f2c94c',
+  floral: '#e8a0b8',
+  green: '#7dba7a',
+  herbal: '#8eae86',
+  spicy: '#de8550',
+  woody: '#a0714f',
+  resin: '#cf8e3c',
+  sweet: '#efbd92',
+  earthy: '#857a52',
+};
+export const familyColor = (family: string) => FAMILY_COLOR[family.split('/')[0]] ?? '#a8a29e';
+
+export const TIER_STEP_TH: Record<string, { title: string; story: string }> = {
+  top: { title: 'กลิ่นแรกที่ได้สัมผัส', story: 'กลิ่นต้นคือสิ่งแรกที่จมูกได้กลิ่นตอนฉีด สดชื่นและจางไวในไม่กี่นาที' },
+  heart: { title: 'หัวใจของน้ำหอม', story: 'กลิ่นกลางจะค่อยๆ ชัดขึ้นเมื่อกลิ่นต้นจางลง และเป็นตัวกำหนดบุคลิกของขวด' },
+  base: { title: 'กลิ่นที่ติดผิวนานที่สุด', story: 'กลิ่นฐานอยู่กับผิวได้นานที่สุด และช่วยให้กลิ่นทั้งขวดติดทนขึ้น' },
+};
+
+export const familyTh =(family: string) => family.split('/').map((f) => FAMILY_TH[f] ?? f).join(' · ');

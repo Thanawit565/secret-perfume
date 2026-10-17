@@ -28,7 +28,9 @@ def order(selection=GOOD, **over):
 def cleanup():
     yield
     with connect() as c:
-        blends = [r["blend_id"] for r in c.execute("SELECT blend_id FROM orders WHERE id = ANY(%s)", (created,))]
+        blends = [r["blend_id"] for r in c.execute(
+            "SELECT blend_id FROM orders WHERE id = ANY(%s::uuid[]) UNION SELECT blend_id FROM order_items WHERE order_id = ANY(%s::uuid[])",
+            (created, created))]
         c.execute("DELETE FROM consents WHERE subject_ref = ANY(%s)", (created,))
         c.execute("DELETE FROM orders WHERE id = ANY(%s)", (created,))
         c.execute("DELETE FROM blends WHERE id = ANY(%s)", (blends,))
@@ -108,3 +110,78 @@ def test_reorder_full_bottle_reuses_same_blend():
     bad = client.post("/api/orders", json={"reorder": {"order_id": body["order_id"], "token": "nope" * 5}, "size": "full",
                                            "customer_name": "x", "contact": "line: x", "consent": True})
     assert bad.status_code == 404
+
+
+# ---- ตะกร้า (2026-10-18) ----
+OTHER = {"top": ["lime"], "heart": ["rose"], "base": ["vanilla"]}
+
+
+def cart(items, **over):
+    body = {"items": items, "customer_name": "ทดสอบ ตะกร้า", "contact": "0812345678", "consent": True, **over}
+    r = client.post("/api/orders", json=body)
+    if r.status_code == 201:
+        created.append(r.json()["order_id"])
+    return r
+
+
+def test_cart_order_has_items_total_and_one_consent():
+    r = cart([{"selection": GOOD, "size": "trial", "qty": 2}, {"selection": OTHER, "size": "full"}])
+    assert r.status_code == 201, r.text
+    body = r.json()
+    o = client.get(f"/api/orders/{body['order_id']}", params={"t": body["token"]}).json()
+    assert o["amount_thb"] == 290 * 2 + 1290 and o["bottles"] == 3
+    assert [(i["position"], i["size_ml"], i["qty"]) for i in o["items"]] == [(0, 5, 2), (1, 30, 1)]
+    assert [i["blend"]["selection"] for i in o["items"]] == [GOOD, OTHER]
+    with connect() as c:
+        n = c.execute("SELECT count(*) AS n FROM consents WHERE subject_ref = %s", (body["order_id"],)).fetchone()["n"]
+    assert n == 1
+
+
+def test_cart_price_comes_from_server_not_client():
+    r = cart([{"selection": GOOD, "size": "trial", "unit_price_thb": 1}])  # ฟิลด์แปลกถูกเมิน
+    o = client.get(f"/api/orders/{r.json()['order_id']}", params={"t": r.json()["token"]}).json()
+    assert o["amount_thb"] == 290
+
+
+def test_cart_any_bad_item_rejects_whole_order_without_orphans():
+    with connect() as c:
+        before = c.execute("SELECT count(*) AS n FROM blends").fetchone()["n"]
+    r = cart([{"selection": GOOD, "size": "trial"}, {"selection": CLASH, "size": "trial"}])
+    assert r.status_code == 422 and "ขวดที่ 2" in r.json()["detail"]["errors"][0]["message_th"]
+    r = cart([{"selection": GOOD, "size": "trial"}, {"selection": {"top": ["jasmine"], "heart": ["rose"], "base": ["vanilla"]}, "size": "trial"}])
+    assert r.status_code == 422
+    with connect() as c:
+        assert c.execute("SELECT count(*) AS n FROM blends").fetchone()["n"] == before
+    assert cart([{"selection": GOOD, "size": "trial"}, {"selection": CLASH, "size": "trial", "accept_clash": True}]).status_code == 201
+
+
+def test_cart_limits():
+    assert cart([]).status_code == 422
+    assert cart([{"selection": GOOD, "size": "trial"}] * 6).status_code == 422
+    assert cart([{"selection": GOOD, "size": "trial", "qty": 6}]).status_code == 422
+    assert cart([{"selection": GOOD, "size": "trial", "qty": 5}] * 3).json()["detail"]["errors"][0]["code"] == "too_many"
+    assert cart([{"selection": GOOD, "size": "trial"}], selection=GOOD, size="trial").status_code == 422  # ส่งสองแบบพร้อมกัน
+
+
+def test_cart_reorder_item_reuses_blend_by_position():
+    first = cart([{"selection": GOOD, "size": "trial"}, {"selection": OTHER, "size": "trial"}]).json()
+    ref = {"order_id": first["order_id"], "token": first["token"], "position": 1}
+    r = cart([{"reorder": ref, "size": "full"}])
+    assert r.status_code == 201
+    o = client.get(f"/api/orders/{r.json()['order_id']}", params={"t": r.json()["token"]}).json()
+    assert o["items"][0]["blend"]["selection"] == OTHER and o["amount_thb"] == 1290
+    assert cart([{"reorder": {**ref, "position": 5}, "size": "full"}]).status_code == 404
+    assert cart([{"reorder": {**ref, "token": "nope" * 5}, "size": "full"}]).status_code == 404
+
+
+def test_cart_deleted_with_order_and_admin_message_counts_bottles():
+    from app import jobs
+    body = cart([{"selection": GOOD, "size": "trial", "qty": 2}, {"selection": OTHER, "size": "full"}]).json()
+    with connect() as c:
+        o = c.execute("SELECT * FROM orders WHERE id = %s", (body["order_id"],)).fetchone()
+        o["items"] = c.execute("SELECT size_ml, qty FROM order_items WHERE order_id = %s ORDER BY position", (o["id"],)).fetchall()
+        msg = jobs.admin_message(o)
+        assert "3 ขวด" in msg and "5 ml ×2" in msg and "ทดสอบ" not in msg and "0812345678" not in msg
+        c.execute("DELETE FROM consents WHERE subject_ref = %s", (body["order_id"],))
+        c.execute("DELETE FROM orders WHERE id = %s", (body["order_id"],))
+        assert c.execute("SELECT count(*) AS n FROM order_items WHERE order_id = %s", (body["order_id"],)).fetchone()["n"] == 0

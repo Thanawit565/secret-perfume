@@ -34,7 +34,8 @@ async def enqueue(function: str, *args, job_id: str) -> bool:
         return False
 
 
-async def enqueue_order_jobs(order_id: str, blend_id: str) -> bool:
-    a = await enqueue("write_mood_card", blend_id, job_id=f"mood:{blend_id}")
-    b = await enqueue("notify_admin", order_id, job_id=f"notify:{order_id}")
-    return a and b
+async def enqueue_order_jobs(order_id: str, *blend_ids: str) -> bool:
+    """mood card 1 งานต่อสูตร (ตะกร้ามีหลายสูตรได้) + แจ้งแอดมิน 1 ครั้งต่อออเดอร์"""
+    ok = [await enqueue("write_mood_card", b, job_id=f"mood:{b}") for b in blend_ids]
+    ok.append(await enqueue("notify_admin", order_id, job_id=f"notify:{order_id}"))
+    return all(ok)

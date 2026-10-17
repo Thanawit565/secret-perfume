@@ -52,8 +52,8 @@ export default function ChatPanel({ selection, addStatus, onAdd, nameOf }: Props
   }, [turns, busy]);
 
   return (
-    <section className="rounded border border-stone-200 bg-white p-4" data-testid="chat">
-      <h2 className="text-lg font-semibold">ถามไกด์กลิ่น</h2>
+    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm" data-testid="chat">
+      <h2 className="text-lg font-semibold">💬 ถามไกด์กลิ่น <span className="text-sm font-normal text-stone-500">ไม่แน่ใจว่าจะเลือกอะไร ถามได้เลย</span></h2>
       <p className="mt-1 text-xs text-stone-500">
         ตอบจากคลังวัตถุดิบของร้านเท่านั้น ไม่รู้จะบอกว่าไม่รู้ · กรุณาอย่าพิมพ์ข้อมูลส่วนตัว (ข้อความถูกเก็บแบบปิดข้อมูลส่วนตัว 30 วัน)
       </p>
@@ -62,7 +62,7 @@ export default function ChatPanel({ selection, addStatus, onAdd, nameOf }: Props
         {turns.length === 0 && (
           <div className="flex flex-wrap gap-2">
             {EXAMPLES.map((e) => (
-              <button key={e} type="button" onClick={() => send(e)} className="rounded-full border border-stone-300 px-3 py-1 text-sm hover:border-stone-500">
+              <button key={e} type="button" onClick={() => send(e)} className="rounded-full border border-stone-300 px-3 py-1 text-sm transition hover:-translate-y-0.5 hover:border-herb-600">
                 {e}
               </button>
             ))}
@@ -71,7 +71,7 @@ export default function ChatPanel({ selection, addStatus, onAdd, nameOf }: Props
         {turns.map((t, i) => (
           <div key={i} className={t.role === 'user' ? 'flex justify-end' : ''}>
             {t.role === 'user' ? (
-              <p className="max-w-[85%] rounded-lg bg-stone-900 px-3 py-2 text-sm text-white">{t.text}</p>
+              <p className="anim-fade-up max-w-[85%] rounded-2xl rounded-br-sm bg-herb-800 px-3 py-2 text-sm text-white">{t.text}</p>
             ) : (
               <Assistant t={t} addStatus={addStatus} onAdd={onAdd} nameOf={nameOf} sessionId={sessionId} />
             )}
@@ -88,9 +88,9 @@ export default function ChatPanel({ selection, addStatus, onAdd, nameOf }: Props
           maxLength={1000}
           placeholder="เช่น อยากได้กลิ่นสดชื่นตอนเช้า"
           aria-label="ข้อความถึงไกด์"
-          className="min-w-0 flex-1 rounded border border-stone-300 px-3 py-2 text-sm"
+          className="min-w-0 flex-1 rounded-full border border-stone-300 px-4 py-2 text-sm focus:border-herb-600 focus:outline-none"
         />
-        <button type="submit" disabled={busy || !text.trim()} className="rounded bg-stone-900 px-4 py-2 text-sm text-white disabled:bg-stone-300">
+        <button type="submit" disabled={busy || !text.trim()} className="rounded-full bg-herb-800 px-5 py-2 text-sm text-white disabled:bg-stone-300">
           ส่ง
         </button>
       </form>

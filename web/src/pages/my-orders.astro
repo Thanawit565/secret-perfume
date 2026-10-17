@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import MyOrders from '../components/MyOrders';
+---
+
+<Base title="ออเดอร์ของฉัน — Secret Perfume" description="ดูสถานะออเดอร์ที่สั่งจากเครื่องนี้">
+  <!-- ลิงก์ในหน้านี้มี token ส่วนตัว -->
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <h1 class="mb-6 text-2xl font-semibold">ออเดอร์ของฉัน</h1>
+  <noscript><p>หน้านี้ต้องเปิด JavaScript</p></noscript>
+  <MyOrders client:only="react" />
+</Base>

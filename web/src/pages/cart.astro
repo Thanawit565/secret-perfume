@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import CartPage from '../components/CartPage';
+import { getBlendConfig } from '../lib/api';
+
+const config = await getBlendConfig();
+---
+
+<Base title="ตะกร้า — Secret Perfume" description="รวมน้ำหอมที่คุณปรุงไว้ แล้วสั่งทั้งหมดในครั้งเดียว">
+  <meta slot="head" name="robots" content="noindex" />
+  <h1 class="mb-6 text-2xl font-semibold">ตะกร้าของคุณ</h1>
+  <noscript><p>หน้านี้ต้องเปิด JavaScript</p></noscript>
+  <CartPage client:only="react" config={config} />
+</Base>

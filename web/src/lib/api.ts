@@ -96,6 +96,17 @@ export interface OrderView {
     metrics: BlendResult['metrics'];
   };
   mood_card: { perfume_name: string; mood_text_th: string } | null;
+  items: OrderItemView[];
+  bottles: number;
+}
+
+export interface OrderItemView {
+  position: number;
+  size_ml: number;
+  qty: number;
+  unit_price_thb: number;
+  blend: OrderView['blend'];
+  mood_card: OrderView['mood_card'];
 }
 
 export type ApiErrors = { code: string; message_th: string }[];
@@ -115,14 +126,19 @@ async function sendJson<T>(path: string, body?: unknown): Promise<{ ok: true; da
   return { ok: false, status: res.status, errors };
 }
 
-export interface OrderInput {
+export interface CartItemInput {
   size: SizeKey;
+  qty: number;
+  accept_clash: boolean;
+  selection?: Selection;
+  reorder?: { order_id: string; token: string; position: number };
+}
+
+export interface OrderInput {
   customer_name: string;
   contact: string;
   consent: boolean;
-  accept_clash?: boolean;
-  selection?: Selection;
-  reorder?: { order_id: string; token: string };
+  items: CartItemInput[];
 }
 
 export const placeOrder = (input: OrderInput) => sendJson<PlacedOrder>('/api/orders', input);
@@ -246,6 +262,7 @@ export interface AdminOrder {
   delete_after: string;
   selection: Selection;
   perfume_name: string | null;
+  items: { size_ml: number; qty: number; selection: Selection; perfume_name: string | null }[];
 }
 
 export async function adminCall<T>(token: string | null, method: string, path: string, body?: unknown):

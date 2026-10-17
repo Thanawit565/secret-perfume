@@ -28,6 +28,9 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+MAX_ITEMS = 5  # ตะกร้า: ไม่เกิน 5 สูตรต่อออเดอร์ (qty ต่อสูตร 1–5 ตาม CHECK ในฐานข้อมูล)
+
+
 def find_order(conn: psycopg.Connection, order_id: UUID, token: str | None) -> dict | None:
     """คืนออเดอร์เฉพาะเมื่อ token ถูก — ไม่บอกว่าออเดอร์มีอยู่จริงถ้า token ผิด"""
     if not token:
@@ -39,7 +42,22 @@ def find_order(conn: psycopg.Connection, order_id: UUID, token: str | None) -> d
     ).fetchone()
     if row is None or not hmac.compare_digest(row["access_token_hash"], hash_token(token)):
         return None
+    row["items"] = order_items(conn, row)
     return row
+
+
+def order_items(conn: psycopg.Connection, order: dict) -> list[dict]:
+    items = conn.execute(
+        """SELECT i.position, i.blend_id, i.size_ml, i.qty, i.unit_price_thb,
+                  b.selection, b.ratios, b.metrics, b.perfume_name, b.mood_text_th
+           FROM order_items i JOIN blends b ON b.id = i.blend_id WHERE i.order_id = %s ORDER BY i.position""",
+        (order["id"],),
+    ).fetchall()
+    if items:
+        return items
+    # ออเดอร์ที่สร้างก่อน migration 005 / ระหว่าง deploy = 1 ขวดจากแถว orders
+    return [{"position": 0, "blend_id": order["blend_id"], "size_ml": order["size_ml"], "qty": 1,
+             "unit_price_thb": order["amount_thb"], **{k: order[k] for k in ("selection", "ratios", "metrics", "perfume_name", "mood_text_th")}}]
 
 
 def create_blend(conn: psycopg.Connection, selection: dict[str, list[str]]) -> tuple[UUID, dict]:
@@ -57,14 +75,29 @@ def create_blend(conn: psycopg.Connection, selection: dict[str, list[str]]) -> t
 
 
 def create_order(conn: psycopg.Connection, blend_id: UUID, size: str, name: str, contact: str) -> tuple[UUID, str]:
+    """ออเดอร์ 1 ขวด (ทางเดิม)"""
+    return create_cart_order(conn, [(blend_id, size, 1)], name, contact)
+
+
+def create_cart_order(conn: psycopg.Connection, items: list[tuple[UUID, str, int]], name: str, contact: str) -> tuple[UUID, str]:
+    """items = [(blend_id, size, qty)] — ราคามาจาก config ฝั่ง server เท่านั้น · consent 1 ครั้งต่อออเดอร์"""
+    if not 1 <= len(items) <= MAX_ITEMS:
+        raise ValueError(f"items must be 1..{MAX_ITEMS}")
     s = get_settings()
     token, token_hash = new_token()
+    first_blend, first_size, _ = items[0]
+    total = sum(DEFAULT.price_thb[size] * qty for _, size, qty in items)
     order = conn.execute(
         """INSERT INTO orders (blend_id, size_ml, customer_name, contact, amount_thb, payment_mode, access_token_hash, delete_after)
            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-        (blend_id, DEFAULT.sizes_ml[size], name.strip(), contact.strip(), DEFAULT.price_thb[size], s.PAYMENT_MODE,
+        (first_blend, DEFAULT.sizes_ml[first_size], name.strip(), contact.strip(), total, s.PAYMENT_MODE,
          token_hash, date.today() + timedelta(days=s.RETENTION_DAYS_ORDER)),
     ).fetchone()
+    for pos, (blend_id, size, qty) in enumerate(items):
+        conn.execute(
+            "INSERT INTO order_items (order_id, position, blend_id, size_ml, qty, unit_price_thb) VALUES (%s, %s, %s, %s, %s, %s)",
+            (order["id"], pos, blend_id, DEFAULT.sizes_ml[size], qty, DEFAULT.price_thb[size]),
+        )
     conn.execute(
         "INSERT INTO consents (subject_ref, purpose, notice_version) VALUES (%s, 'order_contact', %s)",
         (str(order["id"]), s.PRIVACY_NOTICE_VERSION),
@@ -86,5 +119,13 @@ def public_order(row: dict) -> dict:
         "customer_name": row["customer_name"],
         "contact_hint": (contact[:2] + "•••" + contact[-2:]) if len(contact) > 6 else "•••",
         "blend": {"selection": row["selection"], "ratios": row["ratios"], "metrics": row["metrics"]},
-        "mood_card": {"perfume_name": row["perfume_name"], "mood_text_th": row["mood_text_th"]} if row["mood_text_th"] else None,
+        "mood_card": _mood(row),
+        "items": [{"position": i["position"], "size_ml": i["size_ml"], "qty": i["qty"], "unit_price_thb": float(i["unit_price_thb"]),
+                   "blend": {"selection": i["selection"], "ratios": i["ratios"], "metrics": i["metrics"]}, "mood_card": _mood(i)}
+                  for i in row.get("items") or []],
+        "bottles": sum(i["qty"] for i in row.get("items") or []) or 1,
     }
+
+
+def _mood(r: dict) -> dict | None:
+    return {"perfume_name": r["perfume_name"], "mood_text_th": r["mood_text_th"]} if r["mood_text_th"] else None

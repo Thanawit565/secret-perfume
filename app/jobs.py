@@ -150,7 +150,10 @@ async def embed_ingredient(ctx: dict, ingredient_id: int) -> str:
 def admin_message(order: dict) -> str:
     """ข้อความถึงแอดมิน — มีแค่เลขออเดอร์ ไซส์ และลิงก์ ห้ามมีชื่อ/ช่องทางติดต่อ (§10, §20)"""
     origin = get_settings().ALLOWED_ORIGIN.rstrip("/")
-    return (f"ออเดอร์ใหม่ #{str(order['id'])[:8]} · {order['size_ml']} ml · {order['payment_mode']}\n"
+    items = order.get("items") or [{"size_ml": order["size_ml"], "qty": 1}]
+    bottles = sum(i["qty"] for i in items)
+    detail = ", ".join(f"{i['size_ml']} ml ×{i['qty']}" for i in items)
+    return (f"ออเดอร์ใหม่ #{str(order['id'])[:8]} · {bottles} ขวด ({detail}) · {order['payment_mode']}\n"
             f"{origin}/admin?id={order['id']}")
 
 
@@ -212,6 +215,9 @@ async def purge_expired_data(ctx: dict) -> str:
 async def notify_admin(ctx: dict, order_id: str) -> str:
     with connect() as conn:
         order = conn.execute("SELECT id, size_ml, payment_mode, admin_notified_at FROM orders WHERE id = %s", (order_id,)).fetchone()
+        if order is not None:
+            order["items"] = conn.execute(
+                "SELECT size_ml, qty FROM order_items WHERE order_id = %s ORDER BY position", (order_id,)).fetchall()
     if order is None:
         return "missing"
     if order["admin_notified_at"]:

@@ -302,7 +302,11 @@ def list_orders(status: Literal["new", "paid", "mixing", "shipped"] | None = Non
                 conn: psycopg.Connection = Depends(get_conn)) -> dict:
     rows = conn.execute(
         "SELECT o.id, o.status, o.size_ml, o.amount_thb, o.payment_mode, o.customer_name, o.contact, o.created_at, o.paid_at, "
-        "o.delete_after, b.selection, b.perfume_name FROM orders o JOIN blends b ON b.id = o.blend_id "
+        "o.delete_after, b.selection, b.perfume_name, "
+        "(SELECT coalesce(json_agg(json_build_object('size_ml', i.size_ml, 'qty', i.qty, 'selection', ib.selection, "
+        "'perfume_name', ib.perfume_name) ORDER BY i.position), '[]'::json) "
+        " FROM order_items i JOIN blends ib ON ib.id = i.blend_id WHERE i.order_id = o.id) AS items "
+        "FROM orders o JOIN blends b ON b.id = o.blend_id "
         + ("WHERE o.status = %s " if status else "") + "ORDER BY o.created_at DESC LIMIT 200",
         (status,) if status else (),
     ).fetchall()
