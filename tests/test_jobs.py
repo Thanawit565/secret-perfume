@@ -206,11 +206,17 @@ def test_requeue_enqueues_purge_only_when_due():
         async def enqueue_job(self, fn, *args, _job_id):
             self.fns.append(fn)
 
+    from tests.helpers import migrator
+
     with connect() as c:  # มีการลบเมื่อครู่ -> ไม่ต้องตามลบ
-        c.execute("INSERT INTO audit_log (action, target) VALUES ('data.purge', '{}')")
-    r = FakeRedis()
-    asyncio.run(requeue_pending({"redis": r}))
-    assert "purge_expired_data" not in r.fns
+        row_id = c.execute("INSERT INTO audit_log (action, target) VALUES ('data.purge', '{\"test\": true}') RETURNING id").fetchone()["id"]
+    try:
+        r = FakeRedis()
+        asyncio.run(requeue_pending({"redis": r}))
+        assert "purge_expired_data" not in r.fns
+    finally:  # ฐานข้อมูลเดียวกับ production: บันทึกปลอมค้างไว้ = worker จริงคิดว่าลบแล้วและข้ามการตามลบ
+        with migrator() as m:
+            m.execute("DELETE FROM audit_log WHERE id = %s", (row_id,))
 
 
 # ---- worker ตามเก็บงานค้าง ----

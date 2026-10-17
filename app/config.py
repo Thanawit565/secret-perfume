@@ -59,8 +59,9 @@ class Settings(BaseSettings):
             p.append("JWT_SECRET ต้องยาวอย่างน้อย 32 ตัวอักษร")
         if not self.ALLOWED_ORIGIN.startswith("https://"):
             p.append("ALLOWED_ORIGIN ต้องเป็นโดเมน https ของหน้าเว็บจริง")
-        if self.REDIS_URL.startswith("redis://localhost"):
-            p.append("REDIS_URL ยังชี้ localhost (ต้องเป็น Upstash rediss://)")
+        if not self.REDIS_URL.startswith("rediss://"):
+            # Upstash แสดง `redis-cli --tls -u redis://...` — ตัด --tls ทิ้งแล้วได้ redis:// = ต่อแบบไม่เข้ารหัส ถูกตัดสาย (เจอ 2026-10-17)
+            p.append("REDIS_URL ต้องขึ้นต้นด้วย rediss:// (s สองตัว = เข้ารหัส) ไม่ใช่ redis:// หรือ https://")
         for k in ("DATABASE_URL", "GEMINI_API_KEY", "LLM_MODEL_PRIMARY", "EMBEDDING_MODEL"):
             if not getattr(self, k).strip():
                 p.append(f"{k} ว่าง")

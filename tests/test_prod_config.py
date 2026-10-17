@@ -19,6 +19,8 @@ def test_bad_prod_configs_are_caught():
     assert any("JWT_SECRET" in p for p in s(JWT_SECRET="short").prod_problems())
     assert any("ALLOWED_ORIGIN" in p for p in s(ALLOWED_ORIGIN="http://localhost:4321").prod_problems())
     assert any("REDIS_URL" in p for p in s(REDIS_URL="redis://localhost:6379").prod_problems())
+    assert any("REDIS_URL" in p for p in s(REDIS_URL="redis://default:x@y.upstash.io:6379").prod_problems())  # ตัด --tls ทิ้ง
+    assert any("REDIS_URL" in p for p in s(REDIS_URL="https://y.upstash.io").prod_problems())
     assert any("GEMINI_API_KEY" in p for p in s(GEMINI_API_KEY="").prod_problems())
 
 
