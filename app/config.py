@@ -48,7 +48,28 @@ class Settings(BaseSettings):
     def is_dev(self) -> bool:
         return self.ENV == "dev"
 
+    def prod_problems(self) -> list[str]:
+        """ค่าที่ห้ามพลาดบน production — ผิดแล้วไม่ยอมเปิดเซิร์ฟเวอร์ (ดีกว่าเปิดแล้วรั่ว/ใช้ไม่ได้แบบเงียบๆ)"""
+        if self.is_dev:
+            return []
+        p = []
+        if self.MIGRATOR_DATABASE_URL.strip():
+            p.append("MIGRATOR_DATABASE_URL ห้ามอยู่บนเซิร์ฟเวอร์ (§21.5)")
+        if len(self.JWT_SECRET) < 32:
+            p.append("JWT_SECRET ต้องยาวอย่างน้อย 32 ตัวอักษร")
+        if not self.ALLOWED_ORIGIN.startswith("https://"):
+            p.append("ALLOWED_ORIGIN ต้องเป็นโดเมน https ของหน้าเว็บจริง")
+        if self.REDIS_URL.startswith("redis://localhost"):
+            p.append("REDIS_URL ยังชี้ localhost (ต้องเป็น Upstash rediss://)")
+        for k in ("DATABASE_URL", "GEMINI_API_KEY", "LLM_MODEL_PRIMARY", "EMBEDDING_MODEL"):
+            if not getattr(self, k).strip():
+                p.append(f"{k} ว่าง")
+        return p
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    if problems := s.prod_problems():
+        raise RuntimeError("ตั้งค่า production ไม่ครบ: " + " · ".join(problems))
+    return s

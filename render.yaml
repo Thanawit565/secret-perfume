@@ -1,0 +1,45 @@
+# Render Blueprint (M6) — backend FastAPI + arq worker ใน container เดียว
+# ⚠️ ห้ามใส่บัตรใน Render: มีบัตร = เกินโควตาแล้วเรียกเก็บเงิน · ไม่มีบัตร = แค่หยุดถึงสิ้นเดือน (docs/free-tier-log.md)
+# ⚠️ ห้ามสร้าง Render Postgres (หมดอายุ — PRD C5) ฐานข้อมูลอยู่ที่ Neon
+# ค่าที่ sync: false = Render ถามตอนสร้าง ให้เจ้าของวางเองในหน้าเว็บ Render (ห้ามส่งผ่านแชท)
+services:
+  - type: web
+    name: secret-perfume-api
+    runtime: docker
+    plan: free
+    region: singapore          # ใกล้ Neon (Singapore) และผู้ใช้ไทย
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: prod
+      - key: DATABASE_URL       # Neon role app_runtime เท่านั้น (ห้ามใช้ owner/MIGRATOR)
+        sync: false
+      - key: REDIS_URL          # Upstash แบบ rediss://
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false
+      - key: ALLOWED_ORIGIN     # https://<ชื่อโปรเจกต์>.pages.dev
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true     # Render สุ่มให้ ไม่มีใครต้องเห็นค่า
+      - key: PRIVACY_NOTICE_VERSION
+        value: 2026-10-v1
+      - key: RETENTION_DAYS_CHAT
+        value: "30"
+      - key: RETENTION_DAYS_ORDER
+        value: "90"
+      - key: HANDOFF_SLA_TEXT
+        value: ภายใน 24 ชั่วโมง
+      - key: PAYMENT_MODE
+        value: mock
+      - key: LLM_MODEL_PRIMARY
+        value: gemini-3.5-flash-lite
+      - key: LLM_MODEL_FALLBACK
+        value: gemma-4-31b-it
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-2

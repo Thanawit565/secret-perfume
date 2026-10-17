@@ -80,6 +80,12 @@ Astro + React islands + Tailwind (Cloudflare Pages) · FastAPI + arq worker cont
 | Hook | `.claude/hooks/guard_bash.py` | ก่อนรัน Bash: กัน C5 (บริการต้องห้าม), commit `.env`, push ที่มี secret |
 
 ## บันทึกคำตัดสิน (ใส่วันที่ทุกครั้งที่ผู้ใช้เปลี่ยนใจ — บทเรียนจาก NUMEN)
+- 2026-10-17: **M5b ปิดแล้ว** — eval ชุดเต็ม 64 ข้อบน Gemini ผ่าน 8/8 (`eval_results/2026-10-17_2007_chat.json`, citation ตรง 22/23 = 96%) หลังเพิ่มตัวดักคำขอเลียนแบบแบรนด์ด้วยโค้ด (`asks_brand_imitation`)
+- 2026-10-17: **M6 = ขึ้นเว็บจริง (ผู้ใช้เลือกแบบ B)** · backend = **Render web service ฟรี** (`render.yaml`, Docker, Singapore) · frontend = Cloudflare Pages · Redis = Upstash · โค้ดอยู่ GitHub private `Thanawit565/secret-perfume` (commit ด้วยบัญชีนี้ ตั้งเฉพาะ repo)
+  - Render ฟรีหลับหลังว่าง 15 นาที → cron 03:00 อาจไม่รัน → worker ตามลบตอนตื่น (`purge_is_due`) · **ห้ามใส่บัตรใน Render** (มีบัตร = เกินแล้วเก็บเงิน)
+  - `ENV=prod` ตั้งค่าผิด (มี MIGRATOR, JWT สั้น, origin ไม่ใช่ https, Redis localhost) → เซิร์ฟเวอร์ไม่ยอมเปิด (`Settings.prod_problems`)
+  - rate limit อ่าน IP จาก `--proxy-headers` — ยังไม่ได้ยืนยันว่า proxy ของ Render ตัด X-Forwarded-For ที่ลูกค้าปลอมมาหรือไม่ (demo รับได้: ผลเสียคือเลี่ยง rate limit)
+  - hook `guard_bash` เลิกบล็อกคำว่า render ทั่วไป บล็อกเฉพาะ render + postgres/db
 - 2026-10-17: **เป้าหมายตอนนี้ = ทำระบบให้เสร็จเป็น demo เพื่อนำเสนอ** · ผู้ใช้ (ไม่ใช่ผู้เชี่ยวชาญน้ำหอม) **มอบให้ Claude ตรวจแทน**: golden set, ข้อมูลกลิ่นใน seed, ผลค้นหาด้วยความรู้สึก
   - golden set ที่ Claude ตรวจติด `status: verified` + `verified_by: "claude (มอบหมายโดยเจ้าของ 2026-10-17, demo)"` — **ไม่ใช่การตรวจโดยผู้เชี่ยวชาญ** ก่อนขายจริงต้องให้คนที่รู้เรื่องกลิ่นตรวจซ้ำ
   - ข้อมูลความปลอดภัย (`max_pct`, `safety_verified`) **ยังห้ามเดา** แม้ได้รับมอบหมาย — คงป้าย "ยังไม่ตรวจ (demo)"
