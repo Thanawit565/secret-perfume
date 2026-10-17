@@ -24,7 +24,7 @@ try {
   await b.click('[data-testid="clash-warning"] input[type="checkbox"]');
   check(await b.waitFor(`!document.querySelector('[data-testid="order-form"] button[type="submit"]').disabled`, 3000), 'ยืนยันคู่ตีกันแล้ว -> กดสั่งได้');
   await b.click('[data-testid="order-form"] button[type="submit"]');
-  check(await b.waitFor(`location.pathname.replace(/\/$/, '') === '/order' && new URLSearchParams(location.search).get('t')?.length > 40`), 'สั่งแล้วไปหน้าออเดอร์พร้อม token');
+  check(await b.waitFor(`['/order', '/order/'].includes(location.pathname) && new URLSearchParams(location.search).get('t')?.length > 40`), 'สั่งแล้วไปหน้าออเดอร์พร้อม token');
   ids.push(await idFromUrl());
   check(await b.js(`document.querySelector('meta[name="robots"]')?.content.includes('noindex') && document.querySelector('meta[name="referrer"]')?.content === 'no-referrer'`), 'หน้าออเดอร์ตั้ง noindex + no-referrer (กัน token หลุด)');
   check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'รอชำระเงิน'`), 'สถานะเริ่มต้น: รอชำระเงิน');
