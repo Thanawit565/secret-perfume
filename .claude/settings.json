@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_secrets.py\"",
+            "statusMessage": "ตรวจ secret ก่อนเขียนไฟล์..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"",
+            "statusMessage": "ตรวจกฎเหล็ก C1–C5..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check_content.py\"",
+            "statusMessage": "ตรวจคำต้องห้ามและ schema ของเนื้อหา..."
+          }
+        ]
+      }
+    ]
+  }
+}

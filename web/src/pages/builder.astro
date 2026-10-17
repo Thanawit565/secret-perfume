@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import PyramidBuilder from '../components/PyramidBuilder';
+import { getBlendConfig, listIngredients } from '../lib/api';
+
+// รายการวัตถุดิบและจำนวนช่องดึงตอน build (ไม่ต้องรอ API ตอนเปิดหน้า) · การคำนวณสูตรเรียก API ทุกครั้งที่เลือก
+const [ingredients, config] = await Promise.all([listIngredients(), getBlendConfig()]);
+---
+
+<Base title="ปรุงน้ำหอม — Secret Perfume" description="เลือกวัตถุดิบลงพีระมิดกลิ่น แล้วดูว่าสูตรของคุณน่าจะออกมาแนวไหน">
+  <h1 class="text-2xl font-semibold">ปรุงน้ำหอมของคุณ</h1>
+  <p class="mt-2 text-sm text-stone-600">เลือกกลิ่นต้น กลาง และฐาน ระบบจะคำนวณสัดส่วนและบอกแนวโน้มของกลิ่นให้</p>
+  <noscript><p class="mt-4 rounded bg-amber-50 p-3 text-sm">หน้านี้ต้องเปิด JavaScript เพื่อประกอบสูตร · ดูข้อมูลวัตถุดิบได้ที่ <a class="underline" href="/ingredients">คลังวัตถุดิบ</a></p></noscript>
+  <div class="mt-8"><PyramidBuilder client:load ingredients={ingredients} config={config} /></div>
+</Base>

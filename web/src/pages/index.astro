@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import WakeBackend from '../components/WakeBackend';
+---
+
+<Base title="Secret Perfume — ปรุงน้ำหอมของคุณเอง">
+  <section class="py-12">
+    <h1 class="text-3xl font-semibold">ปรุงน้ำหอมของคุณเอง</h1>
+    <p class="mt-3 max-w-xl text-stone-600">
+      เลือกวัตถุดิบสมุนไพรไทยลงพีระมิดกลิ่น แล้วลุ้นว่ากลิ่นที่ได้จะออกมาแบบไหน โดยมี AI ไกด์คอยอธิบาย
+    </p>
+    <div class="mt-6 flex flex-wrap gap-3">
+      <a href="/builder" class="inline-block rounded bg-stone-900 px-4 py-2 text-white">เริ่มปรุงน้ำหอม</a>
+      <a href="/ingredients" class="inline-block rounded border border-stone-300 px-4 py-2">ดูคลังวัตถุดิบ</a>
+    </div>
+    <div class="mt-8"><WakeBackend client:load /></div>
+  </section>
+</Base>

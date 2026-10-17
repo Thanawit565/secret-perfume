@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+.astro/
+eval_results/
+.claude/settings.local.json
+# ภาพหน้าจอส่วนตัว (อาจมีอีเมล/รหัสโปรเจกต์/แท็บเบราว์เซอร์) — ห้ามขึ้น repo สาธารณะ
+Screenshot*.png
+Screenshot*.jpg
+.pytest_cache/

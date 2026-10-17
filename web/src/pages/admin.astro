@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+import AdminApp from '../components/AdminApp';
+---
+
+<Base title="แอดมิน — Secret Perfume" description="หน้าจัดการร้าน">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <h1 class="mb-6 text-2xl font-semibold">แอดมิน</h1>
+  <noscript><p>หน้านี้ต้องเปิด JavaScript</p></noscript>
+  <AdminApp client:only="react" />
+</Base>

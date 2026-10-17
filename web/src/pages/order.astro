@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import OrderPage from '../components/OrderPage';
+---
+
+<Base title="ออเดอร์ของคุณ — Secret Perfume" description="ดูสถานะออเดอร์และการ์ดอารมณ์ของน้ำหอมที่คุณปรุง">
+  <!-- ลิงก์หน้านี้มี token ส่วนตัว: ห้ามให้ค้นเจอ และไม่ส่ง URL เต็มไปเว็บอื่น -->
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <meta slot="head" name="referrer" content="no-referrer" />
+  <h1 class="mb-6 text-2xl font-semibold">ออเดอร์ของคุณ</h1>
+  <noscript><p>หน้านี้ต้องเปิด JavaScript</p></noscript>
+  <OrderPage client:only="react" />
+</Base>

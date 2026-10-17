@@ -1,0 +1,35 @@
+// ป้ายภาษาไทยสำหรับแสดงผล (ข้อความ UI อยู่ที่เดียว)
+
+export const TIER_TH: Record<string, string> = { top: 'กลิ่นต้น', heart: 'กลิ่นกลาง', base: 'กลิ่นฐาน' };
+
+export const TIER_HINT_TH: Record<string, string> = {
+  top: 'ได้กลิ่นก่อน จางเร็ว',
+  heart: 'หัวใจของกลิ่น อยู่ช่วงกลาง',
+  base: 'ติดทนที่สุด อยู่ท้ายสุด',
+};
+
+export const FAMILY_TH: Record<string, string> = {
+  citrus: 'ซิตรัส',
+  floral: 'ดอกไม้',
+  green: 'ใบไม้เขียว',
+  herbal: 'สมุนไพร',
+  spicy: 'เครื่องเทศ',
+  woody: 'ไม้',
+  resin: 'เรซิน',
+  sweet: 'หวาน',
+  earthy: 'ดิน',
+};
+
+export const TONE_TH: Record<string, string> = { '-2': 'เย็นมาก', '-1': 'เย็น', '0': 'กลาง', '1': 'อุ่น', '2': 'อุ่นมาก' };
+
+export const TONE_FILTER_TH: Record<string, string> = { cool: 'โทนเย็น', neutral: 'โทนกลาง', warm: 'โทนอุ่น' };
+
+// PRD §7.3 ข้อ 6: แสดงเป็น "สารที่ควรระวังสำหรับผิวแพ้ง่าย" — ทุกค่ายังรอตรวจกับ IFRA
+export const SAFETY_FLAG_TH: Record<string, string> = {
+  citral: 'ซิทรัล (citral)',
+  phototoxic: 'อาจไวต่อแสงแดด (รอตรวจ)',
+  allergens: 'อาจมีสารก่อภูมิแพ้ (รอตรวจ)',
+  eugenol: 'ยูจีนอล (eugenol)',
+};
+
+export const familyTh = (family: string) => family.split('/').map((f) => FAMILY_TH[f] ?? f).join(' · ');

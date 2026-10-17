@@ -1,0 +1,24 @@
+[
+  {"a": "lemongrass", "b": "ginger", "relation": "good", "note_th": "ความสดเย็นของตะไคร้ตัดกับความอุ่นของขิงได้พอดี"},
+  {"a": "bergamot-fcf", "b": "lavender", "relation": "good", "note_th": "ส้มสดใสกับดอกไม้สมุนไพรสะอาด เข้ากันแบบคลาสสิก"},
+  {"a": "jasmine", "b": "sandalwood", "relation": "good", "note_th": "ดอกไม้ขาวหวานวางบนไม้นุ่ม ทำให้กลิ่นดอกไม้อยู่ได้นานขึ้น"},
+  {"a": "rose", "b": "agarwood", "relation": "good", "note_th": "กุหลาบหวานกับไม้หอมเข้ม เป็นคู่ที่เติมความลึกให้กัน"},
+  {"a": "lavender", "b": "cedarwood", "relation": "good", "note_th": "ดอกไม้สมุนไพรกับไม้แห้งสะอาด ให้กลิ่นเรียบร้อยสบายตา"},
+  {"a": "kaffir-lime-peel", "b": "vetiver", "relation": "good", "note_th": "ส้มเขียวเข้มกับรากไม้ปนดิน ให้ภาพสวนไทยหลังฝน"},
+  {"a": "pandan", "b": "vanilla", "relation": "good", "note_th": "ใบไม้หวานกับหวานอุ่นแบบขนม เข้ากันอย่างนุ่มนวล"},
+  {"a": "champak", "b": "benzoin", "relation": "good", "note_th": "ดอกไม้ขาวสดกับเรซินหวานอุ่น ช่วยให้กลิ่นดอกไม้มีน้ำหนัก"},
+  {"a": "black-pepper", "b": "cedarwood", "relation": "good", "note_th": "ความเผ็ดแห้งทำให้กลิ่นไม้คมและมีมิติขึ้น"},
+  {"a": "pomelo-peel", "b": "jasmine", "relation": "good", "note_th": "ส้มนุ่มเปิดทางให้ดอกมะลิอย่างละมุน"},
+  {"a": "galangal", "b": "sandalwood", "relation": "good", "note_th": "เครื่องเทศอุ่นกับไม้นุ่ม ให้กลิ่นอบอุ่นแบบไทย"},
+  {"a": "eucalyptus", "b": "cedarwood", "relation": "good", "note_th": "ความเย็นโล่งกับไม้แห้ง ให้ภาพป่าสนที่สะอาด"},
+
+  {"a": "peppermint", "b": "vanilla", "relation": "clash", "note_th": "มินต์เย็นจัดชนหวานอุ่นหนัก กลิ่นอาจออกแนวขนมหรือยาสีฟัน"},
+  {"a": "eucalyptus", "b": "ylang-ylang", "relation": "clash", "note_th": "ความเย็นแบบการบูรชนดอกไม้หวานหนัก ทำให้กลิ่นไม่กลมกลืน"},
+  {"a": "lemongrass", "b": "citronella", "relation": "clash", "note_th": "แนวกลิ่นซ้ำกันและแรงทั้งคู่ สูตรอาจฉุนเกินไป"},
+  {"a": "peppermint", "b": "clove", "relation": "clash", "note_th": "เย็นจัดชนเผ็ดอุ่นจัด กลิ่นอาจออกแนวยาสมุนไพรมากกว่าน้ำหอม"},
+  {"a": "pandan", "b": "agarwood", "relation": "clash", "note_th": "ไม้หอมเข้มและควันอาจกลบความหวานเขียวอ่อนของใบเตยจนไม่เหลือ"},
+  {"a": "plai", "b": "ylang-ylang", "relation": "clash", "note_th": "สมุนไพรฉุนแบบยาไทยชนดอกไม้หวานเข้ม ไปคนละทาง"},
+  {"a": "eucalyptus", "b": "rose", "relation": "clash", "note_th": "ความเย็นแรงอาจกลบความนุ่มของกุหลาบ"},
+  {"a": "black-pepper", "b": "pandan", "relation": "clash", "note_th": "ความเผ็ดแห้งอาจกลบความหวานเขียวอ่อนของใบเตย"},
+  {"a": "thai-basil", "b": "vanilla", "relation": "clash", "note_th": "สมุนไพรกลิ่นโป๊ยกั๊กกับหวานหนัก อาจได้กลิ่นที่สับสน"}
+]

@@ -1,0 +1,66 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getIngredient, listIngredients } from '../../lib/api';
+import { SAFETY_FLAG_TH, TIER_TH, TONE_TH, familyTh } from '../../lib/labels';
+
+export async function getStaticPaths() {
+  const items = await listIngredients();
+  return items.map((i) => ({ params: { slug: i.slug } }));
+}
+
+const i = await getIngredient(Astro.params.slug!);
+const good = (i.pairs ?? []).filter((p) => p.relation === 'good');
+const clash = (i.pairs ?? []).filter((p) => p.relation === 'clash');
+const dots = (n: number) => '●'.repeat(n) + '○'.repeat(5 - n);
+---
+
+<Base title={`${i.name_th} (${i.name_en}) — คลังวัตถุดิบ Secret Perfume`} description={i.description_th}>
+  <a href="/ingredients" class="text-sm text-stone-500 hover:text-stone-900">← คลังวัตถุดิบ</a>
+
+  <article class="mt-4 max-w-2xl">
+    <h1 class="text-3xl font-semibold">{i.name_th}</h1>
+    <p class="text-stone-500">{i.name_en}</p>
+
+    <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+      <div><dt class="text-stone-500">ชั้นโน้ต</dt><dd>{TIER_TH[i.note_tier]}</dd></div>
+      <div><dt class="text-stone-500">กลุ่มกลิ่น</dt><dd>{familyTh(i.family)}</dd></div>
+      <div><dt class="text-stone-500">โทน</dt><dd>{TONE_TH[String(i.tone)]}</dd></div>
+      <div><dt class="text-stone-500">ความแรง</dt><dd aria-label={`${i.intensity} จาก 5`}>{dots(i.intensity)}</dd></div>
+      <div><dt class="text-stone-500">ความติดทน</dt><dd aria-label={`${i.longevity} จาก 5`}>{dots(i.longevity)}</dd></div>
+    </dl>
+
+    <p class="mt-6 text-lg">{i.description_th}</p>
+    {i.plant_info_th && <p class="mt-2 text-sm text-stone-600">ที่มา: {i.plant_info_th}</p>}
+
+    {(good.length > 0 || clash.length > 0) && (
+      <section class="mt-8">
+        <h2 class="font-semibold">การจับคู่</h2>
+        {good.length > 0 && (
+          <ul class="mt-2 space-y-1 text-sm">
+            {good.map((p) => <li>✓ เข้ากับ <a class="underline" href={`/ingredients/${p.slug}`}>{p.name_th}</a> — {p.note_th}</li>)}
+          </ul>
+        )}
+        {clash.length > 0 && (
+          <ul class="mt-2 space-y-1 text-sm">
+            {clash.map((p) => <li>⚠ ระวังคู่กับ <a class="underline" href={`/ingredients/${p.slug}`}>{p.name_th}</a> — {p.note_th}</li>)}
+          </ul>
+        )}
+      </section>
+    )}
+
+    <section class="mt-8 rounded border border-stone-200 bg-white p-4 text-sm">
+      <h2 class="font-semibold">ความปลอดภัยและแหล่งข้อมูล</h2>
+      {!i.safety_verified && <p class="mt-2 text-amber-800">ข้อมูลความปลอดภัยยังไม่ตรวจ (demo)</p>}
+      {i.safety_flags.length > 0 && (
+        <p class="mt-2">สารที่ควรระวังสำหรับผิวแพ้ง่าย: {i.safety_flags.map((f) => SAFETY_FLAG_TH[f] ?? f).join(', ')}</p>
+      )}
+      {i.source_ref ? (
+        <p class="mt-2">แหล่งที่มา: {i.source_url ? <a class="underline" href={i.source_url} rel="noopener">{i.source_ref}</a> : i.source_ref}
+          {i.verified_at && <> · ตรวจล่าสุด {new Date(i.verified_at).toLocaleDateString('th-TH')}</>}
+        </p>
+      ) : (
+        <p class="mt-2 text-stone-500">ข้อมูลร่าง ยังไม่ตรวจแหล่งที่มา</p>
+      )}
+    </section>
+  </article>
+</Base>

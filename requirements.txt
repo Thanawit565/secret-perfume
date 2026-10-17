@@ -1,0 +1,17 @@
+# Add per milestone: litellm=M3, argon2/jwt=M5b
+# psycopg 3 (M1): reads Neon URLs as-is (sslmode, channel_binding)
+# Keep this file ASCII: pip on Windows reads it with the system codepage (Thai breaks it).
+fastapi
+uvicorn[standard]
+pydantic-settings
+arq
+redis
+httpx
+pytest
+psycopg[binary]
+# M3: LLM router (PRD 8.1) + golden set loader
+litellm
+pyyaml
+# M5: admin auth (PRD 21.2)
+argon2-cffi
+pyjwt

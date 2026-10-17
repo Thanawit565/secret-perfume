@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* ช่องกรอกในหน้าแอดมิน */
+.inp {
+  @apply w-full rounded border border-stone-300 px-2 py-1.5 disabled:bg-stone-100 disabled:text-stone-500;
+}
