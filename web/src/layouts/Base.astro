@@ -30,7 +30,7 @@ const nav = [
       <a href="/" class="flex items-center gap-2 text-lg font-semibold text-herb-900">
         <span class="inline-block h-3 w-3 rounded-full bg-gradient-to-br from-amber-400 to-herb-600"></span>Secret Perfume
       </a>
-      <nav class="flex items-center gap-3 text-sm sm:gap-4">
+      <nav class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:gap-x-4">
         {nav.map((n) => (
           <a href={n.href} class={path.startsWith(n.href) ? 'font-semibold text-herb-800' : 'text-stone-600 hover:text-stone-900'}>{n.label}</a>
         ))}

@@ -28,7 +28,7 @@ export async function launch({ port = 9333, width = 1280, height = 1600 } = {}) 
   const goto = (url) => cdp('Page.navigate', { url });
   // ตั้งค่า input แบบที่ React รับรู้ (ผ่าน native setter + event)
   const type = (selector, text) => js(`(() => { const i = document.querySelector(${JSON.stringify(selector)});
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(text)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, ${JSON.stringify(text)});  // input หรือ textarea
     i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`);
   const click = (selector) => js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true })()`);
   const shot = async (dirUrl, name) => {

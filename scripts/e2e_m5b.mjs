@@ -38,7 +38,7 @@ try {
 
   // 2) หน้าติดต่อเรา: ข้อความทั่วไป (ต้องยินยอม) + เรื่องข้อมูลส่วนตัว (ขอลบ)
   await b.goto(`${WEB}/privacy`);
-  check(await b.js(`document.body.innerText.includes('สิงคโปร์') && document.body.innerText.includes('72 ชั่วโมง') && !!document.querySelector('[data-testid="notice-version"]')`),
+  check(await b.waitFor(`document.body.innerText.includes('สิงคโปร์') && document.body.innerText.includes('72 ชั่วโมง') && !!document.querySelector('[data-testid="notice-version"]')`),
     'หน้า /privacy มีที่ตั้งข้อมูล, การแจ้งเหตุรั่ว 72 ชม., เวอร์ชันประกาศ');
   check(await b.js(`!document.querySelector('[data-testid="privacy-form"]') && document.querySelector('[data-testid="privacy-contact-link"]')?.getAttribute('href') === '/contact?topic=privacy'`),
     'หน้า /privacy ไม่มีฟอร์มแยก ชี้ไปหน้าติดต่อเรา');
