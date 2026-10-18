@@ -13,6 +13,8 @@ const b = await launch({ height: 1400 });
 
 async function login(who, password = S[who].password) {
   await b.goto(`${WEB}/admin`);
+  await b.js(`sessionStorage.clear(); true`);  // session ค้างจากรอบก่อนจะข้ามหน้าล็อกอิน
+  await b.goto(`${WEB}/admin`);
   await b.waitFor(`!!document.querySelector('[data-testid="admin-login"]')`);
   await b.type('input[aria-label="อีเมล"]', S[who].email);
   await b.type('input[aria-label="รหัสผ่าน"]', password);
@@ -61,6 +63,8 @@ try {
   await login('admin');
   const adminIn = await b.waitFor(`document.querySelector('[data-testid="admin"]')?.dataset.role === 'admin'`);
   check(adminIn, 'admin เข้าสู่ระบบได้' + (adminIn ? '' : ` — หน้าแสดง: "${await b.js(`document.querySelector('main')?.innerText.slice(0, 200)`)}"`));
+  await b.goto(`${WEB}/admin`);  // รีเฟรช -> ต้องยังอยู่ในระบบ (sessionStorage)
+  check(await b.waitFor(`document.querySelector('[data-testid="admin"]')?.dataset.role === 'admin'`), 'รีเฟรชแล้วยังอยู่ในระบบ');
   check(await b.waitFor(`!!document.querySelector('[data-order="${S.order_id}"]')`), 'เห็นออเดอร์ทดสอบในรายการ');
   await b.click(`[data-advance="${S.order_id}"]`);
   check(await b.waitFor(`document.querySelector('[data-order="${S.order_id}"] [data-status]')?.dataset.status === 'paid'`), 'กดเลื่อนสถานะ new -> paid');
@@ -71,6 +75,10 @@ try {
   await b.type('[data-testid="admin-kb"] input', `e2e ${S.run}`);
   await b.click('[data-testid="admin-kb"] button');
   check(await b.waitFor(`document.querySelector('[data-testid="admin-kb"]').innerText.includes('ออกเวอร์ชัน kb-')`), 'เผยแพร่คลังได้เวอร์ชันใหม่');
+  await b.js(`[...document.querySelectorAll('button')].find(x => x.innerText === 'ออกจากระบบ').click(); true`);
+  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-login"]') && !sessionStorage.getItem('sp-admin-session')`), 'ออกจากระบบ -> ล้าง session');
+  await b.goto(`${WEB}/admin`);
+  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-login"]')`), 'ออกจากระบบแล้วรีเฟรช -> ต้องล็อกอินใหม่');
 
   // 5) ค้นหาด้วยความรู้สึก (Gemini จริง)
   await b.goto(`${WEB}/ingredients`);

@@ -3,17 +3,44 @@ import { adminCall, type AdminIngredient, type AdminOrder } from '../lib/api';
 import { FAMILY_TH, TIER_TH } from '../lib/labels';
 
 // F7 หน้าแอดมิน — สิทธิ์จริงตรวจที่ backend ทุกครั้ง (§21.1) หน้านี้แค่ซ่อนเมนูที่ role ใช้ไม่ได้
-// token อยู่ใน state ของหน้าเท่านั้น (ไม่เก็บลง localStorage) — รีเฟรช = ล็อกอินใหม่
+// token เก็บใน sessionStorage (ผู้ใช้เลือก 2026-10-18): รอดการรีเฟรช แต่หายเมื่อปิดแท็บ · ไม่ใช้ localStorage
+// เก็บเวลาหมดอายุไว้ด้วย ไม่คืน session ที่หมดแล้ว (JWT 30 นาที backend ตรวจอีกชั้น)
 
-type Session = { token: string; role: 'editor' | 'admin'; email: string };
+type Session = { token: string; role: 'editor' | 'admin'; email: string; expiresAt: number };
+const SESSION_KEY = 'sp-admin-session';
+
+function loadSession(): Session | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null;
+    if (s && s.token && s.expiresAt > Date.now()) return s;
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch { /* storage ถูกปิด -> ล็อกอินใหม่ตามเดิม */ }
+  return null;
+}
+
+function saveSession(s: Session | null) {
+  try {
+    if (s) sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch { /* ไม่มี storage ก็ใช้แค่ในหน่วยความจำ */ }
+}
+
 type Tab = 'orders' | 'ingredients' | 'kb' | 'handoff' | 'privacy';
 const STATUS_TH = { new: 'ใหม่', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
 const NEXT = { new: 'paid', paid: 'mixing', mixing: 'shipped' } as const;
 
+// ลิงก์จาก Telegram: /admin?id= (ออเดอร์), ?handoff=, ?privacy= -> เปิดแท็บที่ตรงกัน
+function startTab(role: Session['role']): Tab {
+  if (role !== 'admin') return 'ingredients';
+  const q = new URLSearchParams(location.search);
+  return q.has('handoff') ? 'handoff' : q.has('privacy') ? 'privacy' : 'orders';
+}
+
 export default function AdminApp() {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSessionState] = useState<Session | null>(loadSession);
   const [notice, setNotice] = useState('');
-  const [tab, setTab] = useState<Tab>('ingredients');
+  const [tab, setTab] = useState<Tab>(() => (session ? startTab(session.role) : 'ingredients'));
+  const setSession = (s: Session | null) => { saveSession(s); setSessionState(s); };
 
   const call = async <T,>(method: string, path: string, body?: unknown) => {
     const r = await adminCall<T>(session?.token ?? null, method, path, body);
@@ -24,12 +51,6 @@ export default function AdminApp() {
     return r;
   };
 
-  // ลิงก์จาก Telegram: /admin?id= (ออเดอร์), ?handoff=, ?privacy= -> เปิดแท็บที่ตรงกัน
-  const startTab = (role: Session['role']): Tab => {
-    if (role !== 'admin') return 'ingredients';
-    const q = new URLSearchParams(location.search);
-    return q.has('handoff') ? 'handoff' : q.has('privacy') ? 'privacy' : 'orders';
-  };
   if (!session) return <Login onDone={(s) => { setSession(s); setNotice(''); setTab(startTab(s.role)); }} notice={notice} />;
 
   const tabs: [Tab, string][] = session.role === 'admin'
@@ -66,10 +87,10 @@ function Login({ onDone, notice }: { onDone: (s: Session) => void; notice: strin
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await adminCall<{ access_token: string; role: Session['role'] }>(null, 'POST', '/api/auth/login', { email, password });
+    const r = await adminCall<{ access_token: string; role: Session['role']; expires_in: number }>(null, 'POST', '/api/auth/login', { email, password });
     setBusy(false);
     setPassword('');
-    if (r.ok) onDone({ token: r.data.access_token, role: r.data.role, email });
+    if (r.ok) onDone({ token: r.data.access_token, role: r.data.role, email, expiresAt: Date.now() + r.data.expires_in * 1000 });
     else setError(r.message);
   }
   return (
