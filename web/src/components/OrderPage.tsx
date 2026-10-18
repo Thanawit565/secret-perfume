@@ -105,7 +105,7 @@ export default function OrderPage() {
       </div>
 
       {/* มือถือ: ยังไม่ชำระ/ส่งของแล้ว -> แสดงกล่องนี้ (QR, เลขพัสดุ) ก่อนการ์ดน้ำหอม */}
-      <aside className={'h-fit space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm shadow-sm lg:sticky lg:top-4 '
+      <aside className={'h-fit space-y-4 rounded-2xl border border-stone-200 bg-card p-5 text-sm shadow-sm lg:sticky lg:top-4 '
         + (o.status === 'new' || o.status === 'shipped' ? 'order-first lg:order-none' : '')}>
         <div>
           <p className="text-xs text-stone-500">ออเดอร์ #{o.id.slice(0, 8)}</p>
@@ -131,7 +131,7 @@ export default function OrderPage() {
 
         {o.status === 'new' && o.payment_mode === 'mock' && (
           <button type="button" onClick={pay} disabled={paying} data-testid="pay-mock"
-            className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-900 disabled:bg-stone-300">
+            className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-850 disabled:bg-stone-300">
             {paying ? 'กำลังจำลอง…' : 'จำลองการชำระเงิน (โหมดทดสอบ)'}
           </button>
         )}
@@ -158,7 +158,7 @@ export default function OrderPage() {
             )}
             {o.status === 'shipped' && (
               <button type="button" onClick={received} disabled={receiving} data-testid="received"
-                className="w-full rounded-full bg-herb-800 px-4 py-2.5 font-medium text-white hover:bg-herb-900 disabled:bg-stone-300">
+                className="w-full rounded-full bg-herb-800 px-4 py-2.5 font-medium text-white hover:bg-herb-850 disabled:bg-stone-300">
                 {receiving ? 'กำลังบันทึก…' : 'ได้รับของแล้ว'}</button>
             )}
             {o.status === 'delivered' && <p data-testid="delivered">ได้รับของแล้ว ขอบคุณที่ใช้บริการ</p>}
@@ -166,8 +166,8 @@ export default function OrderPage() {
         )}
 
         <div className="flex flex-wrap gap-3 border-t border-stone-200 pt-4">
-          <a href="/my-orders" className="text-herb-800 underline">ออเดอร์ของฉัน</a>
-          <a href="/builder" className="text-herb-800 underline">ปรุงสูตรใหม่</a>
+          <a href="/my-orders" className="text-herb-300 underline">ออเดอร์ของฉัน</a>
+          <a href="/builder" className="text-herb-300 underline">ปรุงสูตรใหม่</a>
         </div>
       </aside>
     </div>
@@ -182,7 +182,7 @@ function ItemCard({ item, n, total, canReorderFull, carted, onReorder }: {
     .map((t) => ({ key: t, colors: [TIER_COLOR[t]], share: item.blend.ratios.ingredients.filter((i) => i.tier === t).reduce((s, i) => s + i.pct, 0) }))
     .filter((l) => l.share > 0);
   return (
-    <section className="anim-fade-up overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm" style={{ animationDelay: `${n * 100}ms` }}
+    <section className="anim-fade-up overflow-hidden rounded-2xl border border-stone-200 bg-card shadow-sm" style={{ animationDelay: `${n * 100}ms` }}
       data-testid="mood-card" data-item={item.position}>
       <div className="flex gap-4 bg-gradient-to-br from-herb-50 via-cream to-amber-50 p-5">
         <div className="hidden h-[6.75rem] w-16 shrink-0 sm:block">
@@ -224,10 +224,10 @@ function ItemCard({ item, n, total, canReorderFull, carted, onReorder }: {
       {canReorderFull && (
         <div className="border-t border-stone-200 px-5 py-3 text-sm" data-testid="reorder">
           {carted === 'ok' ? (
-            <p className="anim-fade-up text-herb-800">ใส่ขวดเต็มสูตรนี้ลงตะกร้าแล้ว · <a href="/cart" className="underline" data-testid="go-cart">ไปที่ตะกร้า</a></p>
+            <p className="anim-fade-up text-herb-300">ใส่ขวดเต็มสูตรนี้ลงตะกร้าแล้ว · <a href="/cart" className="underline" data-testid="go-cart">ไปที่ตะกร้า</a></p>
           ) : (
             <>
-              <button type="button" onClick={onReorder} className="rounded-full border border-herb-800 px-4 py-1.5 text-herb-800 hover:bg-herb-50" data-testid="reorder-full">
+              <button type="button" onClick={onReorder} className="rounded-full border border-herb-500 px-4 py-1.5 text-herb-300 hover:bg-herb-50" data-testid="reorder-full">
                 ชอบไหม? ใส่ขวดเต็มสูตรนี้ลงตะกร้า
               </button>
               {carted && <span className="ml-2 text-xs text-red-700">{carted}</span>}

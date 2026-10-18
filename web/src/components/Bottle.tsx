@@ -24,10 +24,10 @@ export default function Bottle({ layers, fill = 82, drop = null, bubbles = false
   return (
     <div className={'relative mx-auto w-32 select-none ' + className} aria-hidden="true" data-testid="bottle">
       {/* ฝา + คอขวด */}
-      <div className="mx-auto h-5 w-12 rounded-t-md bg-gradient-to-b from-amber-700 to-amber-900 shadow-inner" />
-      <div className="mx-auto h-5 w-7 border-x-2 border-stone-300/80 bg-white/40" />
+      <div className="mx-auto h-5 w-12 rounded-t-md bg-gradient-to-b from-stone-700 to-stone-400 shadow-inner" />
+      <div className="mx-auto h-5 w-7 border-x-2 border-herb-500/70 bg-white/5" />
       {/* ตัวขวด */}
-      <div className="relative h-44 overflow-hidden rounded-[2.2rem] border-2 border-stone-300/80 bg-white/50 shadow-[inset_0_0_24px_rgba(255,255,255,0.9)] backdrop-blur-sm">
+      <div className="relative h-44 overflow-hidden rounded-[2.2rem] border-2 border-herb-500/70 bg-white/5 shadow-[inset_0_0_24px_rgba(192,123,255,0.45),0_0_32px_rgba(143,52,232,0.45)] backdrop-blur-sm">
         <div className="absolute inset-x-0 bottom-0 flex flex-col-reverse transition-[height] duration-700 ease-out"
           style={{ height: `${layers.length ? fill : 0}%` }}>
           {layers.map((l) => (
@@ -46,7 +46,7 @@ export default function Bottle({ layers, fill = 82, drop = null, bubbles = false
           </>
         )}
         {/* แสงสะท้อนบนแก้ว */}
-        <div className="pointer-events-none absolute left-3 top-4 h-28 w-3 rounded-full bg-white/60" />
+        <div className="pointer-events-none absolute left-3 top-4 h-28 w-3 rounded-full bg-white/25" />
       </div>
       {drop && (
         <span key={drop.key} className="drop absolute left-1/2 top-2 h-4 w-3 rounded-[50%_50%_50%_50%/60%_60%_40%_40%] shadow"

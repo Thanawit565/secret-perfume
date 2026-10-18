@@ -1,13 +1,68 @@
 @import "tailwindcss";
 
+/* ธีมตามโลโก้ (ผู้ใช้สั่ง 2026-10-18): พื้นกลางคืนน้ำเงินม่วง + นีออนม่วง/ชมพู/ฟ้า + ตัวอักษรเงิน
+   ใช้ชื่อสีเดิมทั้งระบบแต่ "กลับด้านความสว่าง" — เลขน้อย = พื้นเข้ม, เลขมาก = ตัวอักษรสว่าง
+   ทุกหน้า (ลูกค้า + แอดมิน) จึงเปลี่ยนตามไฟล์นี้ไฟล์เดียว */
 @theme {
-  --color-herb-50: #f2f6f0;
-  --color-herb-100: #e1ebdc;
-  --color-herb-600: #4f7a4a;
-  --color-herb-700: #3d6139;
-  --color-herb-800: #2f4b2c;
-  --color-herb-900: #213520;
-  --color-cream: #fbf8f2;
+  --color-night: #0c0a24;   /* พื้นหลังหน้า */
+  --color-card: #17123a;    /* การ์ด/กล่อง (แทน bg-white เดิม) */
+  --color-cream: #0c0a24;
+
+  /* แบรนด์: ม่วงนีออน (ชื่อ herb คงไว้เพื่อไม่ต้องไล่เปลี่ยนทุกไฟล์) */
+  --color-herb-50: #24175a;
+  --color-herb-100: #2f1f6e;
+  --color-herb-200: #4b2d93;
+  --color-herb-300: #e0b8ff;  /* ลิงก์/ข้อความเน้นบนพื้นเข้ม */
+  --color-herb-500: #c07bff;
+  --color-herb-600: #b56cff;
+  --color-herb-700: #d39bff;
+  --color-herb-800: #8f34e8;  /* ปุ่มหลัก (ตัวอักษรขาว) */
+  --color-herb-850: #7425c4;  /* ปุ่มหลักตอนชี้ */
+  --color-herb-900: #f1dcff;  /* ตัวอักษรบนพื้นม่วงอ่อน */
+
+  /* เทา -> ม่วงหม่น/เงิน (กลับด้าน) */
+  --color-stone-50: #1c1645;
+  --color-stone-100: #221a52;
+  --color-stone-200: #352a6b;
+  --color-stone-300: #4a3d88;
+  --color-stone-400: #8a7fb9;
+  --color-stone-500: #aaa1d2;
+  --color-stone-600: #c3bbe6;
+  --color-stone-700: #d7d0f2;
+  --color-stone-800: #e7e2fa;
+  --color-stone-900: #f4f1ff;
+
+  /* สีสถานะบนพื้นเข้ม */
+  --color-amber-50: #33240f;
+  --color-amber-100: #3f2c10;
+  --color-amber-300: #8a6420;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fcd34d;
+  --color-amber-900: #fde68a;
+  --color-red-50: #3a1226;
+  --color-red-300: #9b3557;
+  --color-red-400: #fb7185;
+  --color-red-700: #fb7185;
+  --color-red-900: #ffd1dc;
+  --color-emerald-50: #0f2e26;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-900: #a7f3d0;
+}
+
+html { color-scheme: dark; }  /* ช่องกรอก/ตัวเลือก/แถบเลื่อนของเบราว์เซอร์เป็นแบบมืดด้วย */
+body {
+  background:
+    radial-gradient(1100px 560px at 50% -12%, rgb(143 52 232 / 0.28), transparent 65%),
+    radial-gradient(700px 400px at 100% 10%, rgb(56 189 248 / 0.10), transparent 70%),
+    var(--color-night);
+  background-attachment: fixed;
+}
+/* ตัวอักษรไล่สีแบบควันในโลโก้ (ชมพู -> ม่วง -> ฟ้า) */
+.brand-text {
+  background: linear-gradient(90deg, #f0abfc, #c084fc 45%, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* ช่องกรอกในหน้าแอดมิน */

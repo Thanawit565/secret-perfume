@@ -48,7 +48,7 @@ const dots = (n: number) => '●'.repeat(n) + '○'.repeat(5 - n);
       </section>
     )}
 
-    <section class="mt-8 rounded border border-stone-200 bg-white p-4 text-sm">
+    <section class="mt-8 rounded border border-stone-200 bg-card p-4 text-sm">
       <h2 class="font-semibold">ความปลอดภัยและแหล่งข้อมูล</h2>
       {!i.safety_verified && <p class="mt-2 text-amber-800">ข้อมูลความปลอดภัยยังไม่ตรวจ (demo)</p>}
       {i.safety_flags.length > 0 && (

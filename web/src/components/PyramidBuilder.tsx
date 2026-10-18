@@ -165,7 +165,7 @@ export default function PyramidBuilder({ ingredients, config }: Props) {
     <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-6">
         {/* มือถือ: ขวดย่อไว้ด้านบน ให้เห็นขวดเติมระหว่างเลือก (จอใหญ่ใช้แผงขวดด้านขวา) */}
-        <div className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-gradient-to-r from-white to-herb-50 p-3 lg:hidden" data-testid="bottle-mini">
+        <div className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-gradient-to-r from-card to-herb-50 p-3 lg:hidden" data-testid="bottle-mini">
           <div className="h-[6.75rem] w-16 shrink-0">
             <div className="w-32 origin-top-left scale-50"><Bottle layers={layers} drop={drop} bubbles={allDone} /></div>
           </div>
@@ -185,10 +185,10 @@ export default function PyramidBuilder({ ingredients, config }: Props) {
                 <button type="button" onClick={() => canEnter(s) && setStep(s)} disabled={!canEnter(s)} data-step={s}
                   aria-current={active ? 'step' : undefined}
                   className={'flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-xs transition sm:text-sm ' +
-                    (active ? 'bg-herb-800 text-white shadow-md' : done ? 'bg-herb-100 text-herb-900' : 'bg-white text-stone-500') +
+                    (active ? 'bg-herb-800 text-white shadow-md' : done ? 'bg-herb-100 text-herb-900' : 'bg-card text-stone-500') +
                     (canEnter(s) ? ' hover:shadow' : ' cursor-not-allowed opacity-60')}>
                   <span className={'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ' +
-                    (active ? 'bg-white text-herb-800' : done ? 'bg-herb-600 text-white' : 'bg-stone-200 text-stone-600')}>
+                    (active ? 'bg-card text-herb-300' : done ? 'bg-herb-600 text-white' : 'bg-stone-200 text-stone-600')}>
                     {done && !active ? '✓' : n + 1}
                   </span>
                   <span className="leading-tight">{s === 'result' ? 'ดูผลลัพธ์' : TIER_TH[s]}</span>
@@ -205,7 +205,7 @@ export default function PyramidBuilder({ ingredients, config }: Props) {
             onNext={() => setStep(STEPS[stepIndex + 1])} nextLabel={step === 'base' ? 'ดูผลลัพธ์ ✨' : 'ถัดไป →'}
             nextDisabled={step === 'base' ? !allDone : !tierDone(step)} />
         ) : (
-          <section key="result" className="anim-fade-up rounded-2xl border border-stone-200 bg-white p-5 shadow-sm" data-testid="result"
+          <section key="result" className="anim-fade-up rounded-2xl border border-stone-200 bg-card p-5 shadow-sm" data-testid="result"
             data-status={status.kind}>
             <p className="text-xs font-medium uppercase tracking-wider text-herb-600">ขั้นที่ 4</p>
             <h2 className="mt-1 text-xl font-semibold">สูตรของคุณพร้อมแล้ว</h2>
@@ -229,7 +229,7 @@ export default function PyramidBuilder({ ingredients, config }: Props) {
       </div>
 
       {/* ขวดและสรุปสูตร */}
-      <aside className="hidden h-fit rounded-2xl border border-stone-200 bg-gradient-to-b from-white to-herb-50 p-5 lg:sticky lg:top-4 lg:block" data-testid="bottle-panel"
+      <aside className="hidden h-fit rounded-2xl border border-stone-200 bg-gradient-to-b from-card to-herb-50 p-5 lg:sticky lg:top-4 lg:block" data-testid="bottle-panel"
         data-top={sel.top.join(',')} data-heart={sel.heart.join(',')} data-base={sel.base.join(',')}>
         <Bottle layers={layers} drop={drop} bubbles={allDone} />
         <p className="mt-3 text-center text-sm text-stone-600" aria-live="polite">
@@ -269,7 +269,7 @@ function TierStep({ tier, n, items, sel, slots, focus, onToggle, onBack, onNext,
   const full = sel.length >= slots.max;
   const story = TIER_STEP_TH[tier];
   return (
-    <section className="anim-fade-up rounded-2xl border border-stone-200 bg-white p-5 shadow-sm" data-testid={`tier-${tier}`}>
+    <section className="anim-fade-up rounded-2xl border border-stone-200 bg-card p-5 shadow-sm" data-testid={`tier-${tier}`}>
       <p className="text-xs font-medium uppercase tracking-wider text-herb-600">ขั้นที่ {n} · {TIER_TH[tier]}</p>
       <h2 className="mt-1 text-xl font-semibold">{story.title}</h2>
       <p className="mt-1 text-sm text-stone-600">{story.story}</p>
@@ -285,9 +285,9 @@ function TierStep({ tier, n, items, sel, slots, focus, onToggle, onBack, onNext,
             <button key={i.slug} type="button" data-slug={i.slug} aria-pressed={on} disabled={disabled} onClick={() => onToggle(i.slug)}
               title={`${familyTh(i.family)} · ${TONE_TH[String(i.tone)]}`}
               className={'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition duration-200 ' +
-                (on ? 'anim-pop border-herb-800 bg-herb-800 text-white shadow'
+                (on ? 'anim-pop border-herb-500 bg-herb-800 text-white shadow'
                   : disabled ? 'cursor-not-allowed border-stone-200 text-stone-300'
-                    : 'border-stone-300 bg-white hover:-translate-y-0.5 hover:border-herb-600 hover:shadow')}>
+                    : 'border-stone-300 bg-card hover:-translate-y-0.5 hover:border-herb-600 hover:shadow')}>
               <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/60" style={{ background: familyColor(i.family) }} />
               {i.name_th}
             </button>
@@ -306,7 +306,7 @@ function TierStep({ tier, n, items, sel, slots, focus, onToggle, onBack, onNext,
       <div className="mt-5 flex items-center justify-between gap-3">
         {onBack ? <button type="button" onClick={onBack} className="rounded-full px-3 py-2 text-sm text-stone-600 hover:bg-stone-100">← ย้อนกลับ</button> : <span />}
         <button type="button" onClick={onNext} disabled={nextDisabled} data-testid="next-step"
-          className="rounded-full bg-herb-800 px-5 py-2 text-sm font-medium text-white shadow transition hover:bg-herb-900 disabled:bg-stone-300 disabled:shadow-none">
+          className="rounded-full bg-herb-800 px-5 py-2 text-sm font-medium text-white shadow transition hover:bg-herb-850 disabled:bg-stone-300 disabled:shadow-none">
           {nextLabel}
         </button>
       </div>
@@ -319,9 +319,9 @@ function SizePicker({ config, size, setSize }: { config: BlendConfig; size: Size
     <div className="mt-5 flex gap-2 text-sm" role="radiogroup" aria-label="ไซส์">
       {(Object.keys(config.sizes_ml) as SizeKey[]).map((k) => (
         <button key={k} type="button" role="radio" aria-checked={size === k} onClick={() => setSize(k)}
-          className={'flex-1 rounded-xl border px-2 py-2 transition ' + (size === k ? 'border-herb-800 bg-herb-800 text-white shadow' : 'border-stone-300 bg-white hover:border-herb-600')}>
+          className={'flex-1 rounded-xl border px-2 py-2 transition ' + (size === k ? 'border-herb-500 bg-herb-800 text-white shadow' : 'border-stone-300 bg-card hover:border-herb-600')}>
           <span className="block font-medium">{k === 'trial' ? 'ไซส์ทดลอง' : 'ขวดเต็ม'} {config.sizes_ml[k]} ml</span>
-          <span className={'block text-xs ' + (size === k ? 'text-herb-100' : 'text-stone-500')}>{config.price_thb[k].toLocaleString('th-TH')} บาท</span>
+          <span className={'block text-xs ' + (size === k ? 'text-herb-900' : 'text-stone-500')}>{config.price_thb[k].toLocaleString('th-TH')} บาท</span>
         </button>
       ))}
     </div>
@@ -337,8 +337,8 @@ function AddToCart({ price, sizeMl, blocked, added, onAdd, onNew }: {
         <p className="text-base font-semibold text-herb-900">🎉 ใส่ตะกร้าแล้ว</p>
         <p className="mt-1 text-stone-600">จะผสมอีกสูตรก็ได้ แล้วค่อยสั่งทั้งหมดพร้อมกันที่ตะกร้า</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onNew} data-testid="new-blend" className="rounded-full border border-herb-800 px-4 py-2 text-herb-800 hover:bg-white">ผสมขวดใหม่</button>
-          <a href="/cart" data-testid="go-cart" className="rounded-full bg-herb-800 px-4 py-2 text-white shadow hover:bg-herb-900">ไปที่ตะกร้า →</a>
+          <button type="button" onClick={onNew} data-testid="new-blend" className="rounded-full border border-herb-500 px-4 py-2 text-herb-300 hover:bg-card">ผสมขวดใหม่</button>
+          <a href="/cart" data-testid="go-cart" className="rounded-full bg-herb-800 px-4 py-2 text-white shadow hover:bg-herb-850">ไปที่ตะกร้า →</a>
         </div>
       </div>
     );
@@ -348,7 +348,7 @@ function AddToCart({ price, sizeMl, blocked, added, onAdd, onNew }: {
       {blocked && <p className="mb-2 text-xs text-red-700">ติ๊ก "เข้าใจแล้ว ยังต้องการสูตรนี้" ในคำเตือนด้านบนก่อน</p>}
       {added && !added.ok && <p className="mb-2 text-xs text-red-700">{added.reason}</p>}
       <button type="button" onClick={onAdd} disabled={blocked} data-testid="add-to-cart"
-        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md transition hover:-translate-y-0.5 hover:bg-herb-900 disabled:translate-y-0 disabled:bg-stone-300 disabled:shadow-none">
+        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md transition hover:-translate-y-0.5 hover:bg-herb-850 disabled:translate-y-0 disabled:bg-stone-300 disabled:shadow-none">
         ใส่ตะกร้า · {sizeMl} ml · {price.toLocaleString('th-TH')} บาท
       </button>
     </div>
@@ -381,7 +381,7 @@ function ToneMeter({ tone, label }: { tone: number; label: keyof typeof TONE_LAB
     <div>
       <div className="flex justify-between text-xs text-stone-600"><span>เย็น</span><span className="font-semibold text-stone-800">{TONE_LABEL_TH[label]}</span><span>อุ่น</span></div>
       <div className="relative mt-1 h-2 rounded-full bg-gradient-to-r from-sky-300 via-stone-200 to-orange-300">
-        <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-stone-800 shadow transition-[left] duration-700 ease-out"
+        <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-stone-800 shadow transition-[left] duration-700 ease-out"
           style={{ left: `${pos}%` }} />
       </div>
     </div>

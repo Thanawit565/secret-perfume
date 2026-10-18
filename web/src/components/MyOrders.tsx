@@ -35,7 +35,7 @@ export default function MyOrders() {
         ให้เก็บลิงก์หน้าออเดอร์ไว้ด้วย · ถ้าใช้เครื่องร่วมกับคนอื่น กด "ลบออกจากเครื่องนี้" ได้
       </p>
       {rows.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-card p-8 text-center">
           <p className="font-semibold">ยังไม่มีออเดอร์จากเครื่องนี้</p>
           <a href="/builder" className="mt-4 inline-block rounded-full bg-herb-800 px-5 py-2 text-white">เริ่มปรุงน้ำหอม</a>
         </div>
@@ -44,7 +44,7 @@ export default function MyOrders() {
         const o = r.order;
         const names = o?.items.map((i) => i.mood_card?.perfume_name ?? 'กำลังตั้งชื่อ…') ?? [];
         return (
-          <article key={r.id} className="anim-fade-up rounded-2xl border border-stone-200 bg-white p-4 shadow-sm" style={{ animationDelay: `${n * 60}ms` }}
+          <article key={r.id} className="anim-fade-up rounded-2xl border border-stone-200 bg-card p-4 shadow-sm" style={{ animationDelay: `${n * 60}ms` }}
             data-testid="my-order" data-status={o?.status ?? ''}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-semibold">ออเดอร์ #{r.id.slice(0, 8)}</p>
@@ -60,14 +60,14 @@ export default function MyOrders() {
                   {ORDER_STEPS.map((s, step) => (
                     <li key={s} className="flex-1">
                       <div className={'h-1.5 rounded-full transition-colors duration-500 ' + (step <= ORDER_STEPS.indexOf(o.status) ? 'bg-herb-600' : 'bg-stone-200')} />
-                      <p className={'mt-1 text-[11px] ' + (s === o.status ? 'font-semibold text-herb-800' : 'text-stone-400')}>{STATUS_TH[s]}</p>
+                      <p className={'mt-1 text-[11px] ' + (s === o.status ? 'font-semibold text-herb-300' : 'text-stone-400')}>{STATUS_TH[s]}</p>
                     </li>
                   ))}
                 </ol>
                 {o.shipping.tracking_no && (
                   <p className="mt-2 text-sm" data-testid="my-order-tracking">
                     {o.shipping.carrier_name} · เลขพัสดุ <span className="font-mono">{o.shipping.tracking_no}</span>
-                    {o.shipping.tracking_url && <> · <a href={o.shipping.tracking_url} target="_blank" rel="noopener noreferrer" className="text-herb-800 underline">ติดตามพัสดุ</a></>}
+                    {o.shipping.tracking_url && <> · <a href={o.shipping.tracking_url} target="_blank" rel="noopener noreferrer" className="text-herb-300 underline">ติดตามพัสดุ</a></>}
                   </p>
                 )}
                 {o.status === 'new' && o.payment_mode === 'promptpay' && (

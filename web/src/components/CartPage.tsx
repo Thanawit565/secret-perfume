@@ -28,11 +28,11 @@ export default function CartPage({ config }: { config: BlendConfig }) {
 
   if (items.length === 0) {
     return (
-      <div className="anim-fade-up rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center" data-testid="cart-empty">
+      <div className="anim-fade-up rounded-2xl border border-dashed border-stone-300 bg-card p-10 text-center" data-testid="cart-empty">
         <Bottle layers={[]} className="anim-float" />
         <p className="mt-4 text-lg font-semibold">ตะกร้ายังว่าง</p>
         <p className="mt-1 text-sm text-stone-600">ลองปรุงน้ำหอมสักขวด แล้วกด "ใส่ตะกร้า"</p>
-        <a href="/builder" className="mt-5 inline-block rounded-full bg-herb-800 px-5 py-2.5 text-white shadow hover:bg-herb-900">เริ่มปรุงน้ำหอม</a>
+        <a href="/builder" className="mt-5 inline-block rounded-full bg-herb-800 px-5 py-2.5 text-white shadow hover:bg-herb-850">เริ่มปรุงน้ำหอม</a>
       </div>
     );
   }
@@ -41,7 +41,7 @@ export default function CartPage({ config }: { config: BlendConfig }) {
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem]" data-testid="cart" data-count={items.length}>
       <ul className="space-y-3">
         {items.map((i, n) => (
-          <li key={i.id} className="anim-fade-up flex gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm" style={{ animationDelay: `${n * 60}ms` }}
+          <li key={i.id} className="anim-fade-up flex gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm" style={{ animationDelay: `${n * 60}ms` }}
             data-testid="cart-item">
             {/* ขวดเล็ก: ย่อขวดขนาดปกติ (w-32 × 13.5rem) ลงครึ่งหนึ่งในกล่องที่จองที่ไว้พอดี */}
             <div className="h-[6.75rem] w-16 shrink-0">
@@ -77,12 +77,12 @@ export default function CartPage({ config }: { config: BlendConfig }) {
           </li>
         ))}
         <li className="flex flex-wrap gap-3 pt-2">
-          <a href="/builder" className="rounded-full border border-herb-800 px-4 py-2 text-sm text-herb-800 hover:bg-herb-50" data-testid="add-more">+ ผสมเพิ่มอีกสูตร</a>
+          <a href="/builder" className="rounded-full border border-herb-500 px-4 py-2 text-sm text-herb-300 hover:bg-herb-50" data-testid="add-more">+ ผสมเพิ่มอีกสูตร</a>
           <button type="button" onClick={() => clearCart()} className="text-sm text-stone-500 underline">ล้างตะกร้า</button>
         </li>
       </ul>
 
-      <aside className="h-fit rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:sticky lg:top-4">
+      <aside className="h-fit rounded-2xl border border-stone-200 bg-card p-5 shadow-sm lg:sticky lg:top-4">
         <h2 className="mb-3 font-semibold">สั่งซื้อทั้งหมด</h2>
         <OrderForm bottles={bottles} totalThb={total} onPlaced={clearCart}
           items={items.map(({ size, qty, accept_clash, selection, reorder }) => ({ size, qty, accept_clash, selection, reorder }))} />

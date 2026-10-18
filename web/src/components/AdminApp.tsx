@@ -63,7 +63,7 @@ export default function AdminApp() {
         <nav className="flex gap-2">
           {tabs.map(([k, label]) => (
             <button key={k} type="button" onClick={() => setTab(k)} data-tab={k}
-              className={'rounded px-3 py-1.5 ' + (tab === k ? 'bg-stone-900 text-white' : 'border border-stone-300')}>{label}</button>
+              className={'rounded px-3 py-1.5 ' + (tab === k ? 'bg-herb-800 text-white' : 'border border-stone-300')}>{label}</button>
           ))}
         </nav>
         <span className="text-stone-500">{session.email} ({session.role}) · <button type="button" className="underline" onClick={() => setSession(null)}>ออกจากระบบ</button></span>
@@ -98,7 +98,7 @@ function Login({ onDone, notice }: { onDone: (s: Session) => void; notice: strin
       <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="username" placeholder="อีเมล" aria-label="อีเมล" className="w-full rounded border border-stone-300 px-3 py-2" />
       <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" placeholder="รหัสผ่าน" aria-label="รหัสผ่าน" className="w-full rounded border border-stone-300 px-3 py-2" />
       {error && <p className="text-red-700">{error}</p>}
-      <button type="submit" disabled={busy || !email || !password} className="w-full rounded bg-stone-900 px-3 py-2 text-white disabled:bg-stone-300">{busy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</button>
+      <button type="submit" disabled={busy || !email || !password} className="w-full rounded bg-herb-800 px-3 py-2 text-white disabled:bg-stone-300">{busy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</button>
     </form>
   );
 }
@@ -156,10 +156,10 @@ function Orders({ call, token }: { call: Call; token: string }) {
       </div>
       {items.map((o) => (
         <article key={o.id} data-order={o.id}
-          className={'rounded-lg border p-3 ' + (o.status === 'slip_submitted' ? 'border-amber-300 bg-amber-50' : focus === o.id ? 'border-stone-300 bg-amber-50' : 'border-stone-200 bg-white')}>
+          className={'rounded-lg border p-3 ' + (o.status === 'slip_submitted' ? 'border-amber-300 bg-amber-50' : focus === o.id ? 'border-stone-300 bg-amber-50' : 'border-stone-200 bg-card')}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="font-mono text-xs">#{o.id.slice(0, 8)}</span>
-            <span data-status={o.status} className="rounded bg-stone-900 px-1.5 text-xs text-white">{STATUS_TH[o.status]}</span>
+            <span data-status={o.status} className="rounded bg-herb-800 px-1.5 text-xs text-white">{STATUS_TH[o.status]}</span>
             <span className="font-semibold tabular-nums">{o.amount_thb.toLocaleString('th-TH')} บาท</span>
             <span className="text-xs text-stone-500">{o.payment_mode === 'mock' ? 'ทดสอบ (mock)' : 'พร้อมเพย์'} · {new Date(o.created_at).toLocaleString('th-TH')} · ลบอัตโนมัติ {o.delete_after}</span>
           </div>
@@ -220,7 +220,7 @@ function ShipForm({ o, carriers, onShip }: { o: AdminOrder; carriers: Record<str
       </select>
       <input value={no} onChange={(e) => setNo(e.target.value)} placeholder="เลขพัสดุ" aria-label="เลขพัสดุ" maxLength={40}
         className="w-44 rounded border border-stone-300 px-2 py-1 font-mono" />
-      <button type="submit" disabled={no.trim().length < 6} className="rounded bg-stone-900 px-3 py-1 text-white disabled:bg-stone-300">
+      <button type="submit" disabled={no.trim().length < 6} className="rounded bg-herb-800 px-3 py-1 text-white disabled:bg-stone-300">
         {o.status === 'mixing' ? 'จัดส่งแล้ว + บันทึกเลขพัสดุ' : 'บันทึก'}</button>
     </form>
   );
@@ -260,12 +260,12 @@ function Ingredients({ call }: { call: Call }) {
   return (
     <section data-testid="admin-ingredients" className="text-sm">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => setEdit({ isNew: true, data: { ...EMPTY } })} className="rounded bg-stone-900 px-3 py-1.5 text-white" data-testid="add-ingredient">+ เพิ่มวัตถุดิบ</button>
+        <button type="button" onClick={() => setEdit({ isNew: true, data: { ...EMPTY } })} className="rounded bg-herb-800 px-3 py-1.5 text-white" data-testid="add-ingredient">+ เพิ่มวัตถุดิบ</button>
         <button type="button" onClick={load} className="rounded border border-stone-300 px-3 py-1.5" data-testid="reload-ingredients">รีเฟรช</button>
         {msg && <span data-testid="admin-msg">{msg}</span>}
       </div>
       {d && (
-        <div className="mt-4 grid gap-2 rounded border border-stone-300 bg-white p-4 sm:grid-cols-2" data-testid="ingredient-form">
+        <div className="mt-4 grid gap-2 rounded border border-stone-300 bg-card p-4 sm:grid-cols-2" data-testid="ingredient-form">
           <Field label="slug"><input value={d.slug ?? ''} disabled={!edit!.isNew} onChange={(e) => set('slug', e.target.value)} className="inp" /></Field>
           <Field label="ชื่อไทย"><input value={d.name_th ?? ''} onChange={(e) => set('name_th', e.target.value)} className="inp" /></Field>
           <Field label="ชื่ออังกฤษ"><input value={d.name_en ?? ''} onChange={(e) => set('name_en', e.target.value)} className="inp" /></Field>
@@ -286,7 +286,7 @@ function Ingredients({ call }: { call: Call }) {
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.is_active !== false} onChange={(e) => set('is_active', e.target.checked)} /> เปิดให้เลือก</label>
           <Field label="บันทึกภายใน (ต้นทุน/ซัพพลายเออร์ — ไม่ส่งให้ AI/ลูกค้า)" wide><textarea value={d.internal_note ?? ''} onChange={(e) => set('internal_note', e.target.value || null)} rows={2} className="inp" /></Field>
           <div className="flex gap-2 sm:col-span-2">
-            <button type="button" onClick={save} className="rounded bg-stone-900 px-3 py-1.5 text-white" data-testid="save-ingredient">บันทึก</button>
+            <button type="button" onClick={save} className="rounded bg-herb-800 px-3 py-1.5 text-white" data-testid="save-ingredient">บันทึก</button>
             <button type="button" onClick={() => setEdit(null)} className="rounded border border-stone-300 px-3 py-1.5">ยกเลิก</button>
           </div>
         </div>
@@ -334,7 +334,7 @@ function HandoffQueue({ call }: { call: Call }) {
       <p className="text-stone-500">จากแชท AI ไกด์และหน้าติดต่อเรา · เคสด่วน (แจ้งอาการผิดปกติ) ขึ้นก่อน · ช่องทางติดต่อและข้อความถูกลบอัตโนมัติ 30 วันหลังปิดเรื่อง</p>
       {items.map((h) => (
         <div key={h.id} data-handoff={h.id} data-status={h.status}
-          className={'rounded border p-3 ' + (h.priority === 'urgent' ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-white')}>
+          className={'rounded border p-3 ' + (h.priority === 'urgent' ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-card')}>
           <div className="flex flex-wrap items-center gap-2">
             {h.priority === 'urgent' && <span className="rounded bg-red-600 px-1.5 text-xs text-white">ด่วน</span>}
             <span className="font-medium">{REASON_TH[h.reason] ?? h.reason}</span>
@@ -393,7 +393,7 @@ function PrivacyQueue({ call }: { call: Call }) {
       <h2 className="font-semibold">เรื่องข้อมูลส่วนตัว</h2>
       <p className="text-stone-500">ลูกค้าเลือกหัวข้อนี้ในหน้าติดต่อเรา · ตอบภายใน 7 วัน · <b>ยืนยันตัวตนผู้ขอก่อนเสมอ</b> (ติดต่อกลับทางช่องทางที่ให้ไว้) · การลบจะลบออเดอร์ ความยินยอม คำขอติดต่อกลับ และแชทที่ผูกกัน และบันทึกใน audit log</p>
       {items.map((p) => (
-        <div key={p.id} data-privacy={p.id} data-status={p.status} className="rounded border border-stone-200 bg-white p-3">
+        <div key={p.id} data-privacy={p.id} data-status={p.status} className="rounded border border-stone-200 bg-card p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{PTYPE_TH[p.type]}</span>
             <span className="text-stone-500">ติดต่อ: {p.contact ?? '(ลบแล้ว)'} · ครบกำหนด {p.due_date} · {p.status}</span>
@@ -432,7 +432,7 @@ function Publish({ call }: { call: Call }) {
     <section className="max-w-md space-y-2 text-sm" data-testid="admin-kb">
       <p>เผยแพร่คลังข้อมูลเวอร์ชันใหม่หลังแก้วัตถุดิบ (PRD §19.5) · อย่าลืมรัน eval ก่อนเผยแพร่จริง</p>
       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="บันทึกการเปลี่ยนแปลง" className="w-full rounded border border-stone-300 px-3 py-2" />
-      <button type="button" onClick={publish} className="rounded bg-stone-900 px-3 py-1.5 text-white">เผยแพร่</button>
+      <button type="button" onClick={publish} className="rounded bg-herb-800 px-3 py-1.5 text-white">เผยแพร่</button>
       {msg && <p>{msg}</p>}
     </section>
   );

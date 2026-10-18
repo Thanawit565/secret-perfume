@@ -19,9 +19,9 @@ export default function HandoffForm({ sessionId, reason }: { sessionId: string; 
     else setError(r && !r.ok ? r.errors.map((x) => x.message_th).join(' ') : 'ส่งเรื่องไม่สำเร็จ ลองใหม่อีกครั้ง');
   }
 
-  if (done) return <p className="mt-2 rounded bg-white px-2 py-1 text-xs text-stone-700" data-testid="handoff-done">{done}</p>;
+  if (done) return <p className="mt-2 rounded bg-card px-2 py-1 text-xs text-stone-700" data-testid="handoff-done">{done}</p>;
   return (
-    <form onSubmit={submit} className="mt-2 space-y-1.5 rounded border border-stone-300 bg-white p-2 text-xs" data-testid="handoff-form">
+    <form onSubmit={submit} className="mt-2 space-y-1.5 rounded border border-stone-300 bg-card p-2 text-xs" data-testid="handoff-form">
       <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={200} aria-label="ช่องทางติดต่อกลับ"
         placeholder="ช่องทางติดต่อกลับ เช่น เบอร์โทรหรือไลน์" className="w-full rounded border border-stone-300 px-2 py-1" />
       <label className="flex items-start gap-1.5">
@@ -29,7 +29,7 @@ export default function HandoffForm({ sessionId, reason }: { sessionId: string; 
         <span>ยินยอมให้เก็บช่องทางติดต่อเพื่อให้ทีมงานติดต่อกลับ ตามระยะเวลาใน <a href="/privacy" target="_blank" className="underline">ประกาศความเป็นส่วนตัว</a></span>
       </label>
       {error && <p className="text-red-700">{error}</p>}
-      <button type="submit" disabled={busy || !consent || contact.trim().length < 3} className="rounded bg-stone-900 px-3 py-1 text-white disabled:bg-stone-300">
+      <button type="submit" disabled={busy || !consent || contact.trim().length < 3} className="rounded bg-herb-800 px-3 py-1 text-white disabled:bg-stone-300">
         {busy ? 'กำลังส่ง…' : 'ให้ทีมงานติดต่อกลับ'}
       </button>
     </form>

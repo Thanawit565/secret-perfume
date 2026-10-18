@@ -61,7 +61,7 @@ export default function ContactForm({ sla, adverseText }: { sla: string; adverse
       )}
 
       {isPrivacy && (
-        <fieldset className="space-y-1 rounded border border-stone-200 bg-white p-3">
+        <fieldset className="space-y-1 rounded border border-stone-200 bg-card p-3">
           <legend className="px-1 text-xs text-stone-500">ต้องการให้ทำอะไรกับข้อมูลของคุณ</legend>
           {PRIVACY.map(([k, label]) => (
             <label key={k} className="flex items-center gap-2">
@@ -84,7 +84,7 @@ export default function ContactForm({ sla, adverseText }: { sla: string; adverse
         </label>
       )}
       {error && <p className="text-red-700">{error}</p>}
-      <button type="submit" disabled={busy || !ready} className="rounded bg-stone-900 px-4 py-2 text-white disabled:bg-stone-300">
+      <button type="submit" disabled={busy || !ready} className="rounded bg-herb-800 px-4 py-2 text-white disabled:bg-stone-300">
         {busy ? 'กำลังส่ง…' : 'ส่งข้อความ'}
       </button>
       <p className="text-xs text-stone-500">ทีมงานจะติดต่อกลับ{sla} · ไม่ต้องใส่ข้อมูลสุขภาพหรือเลขบัตรประชาชนในข้อความ</p>

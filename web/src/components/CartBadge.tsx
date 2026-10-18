@@ -13,7 +13,7 @@ export default function CartBadge() {
     });
   }, []);
   return (
-    <a href="/cart" className="relative inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-3 py-1.5 text-stone-700 hover:border-herb-600"
+    <a href="/cart" className="relative inline-flex items-center gap-1 rounded-full border border-stone-300 bg-card px-3 py-1.5 text-stone-700 hover:border-herb-600"
       data-testid="cart-badge" aria-label={`ตะกร้า ${n} ขวด`}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M6 7h12l-1 13H7L6 7Z" /><path d="M9 7a3 3 0 0 1 6 0" />

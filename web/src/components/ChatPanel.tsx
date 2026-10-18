@@ -52,7 +52,7 @@ export default function ChatPanel({ selection, addStatus, onAdd, nameOf }: Props
   }, [turns, busy]);
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm" data-testid="chat">
+    <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm" data-testid="chat">
       <h2 className="text-lg font-semibold">💬 ถามไกด์กลิ่น <span className="text-sm font-normal text-stone-500">ไม่แน่ใจว่าจะเลือกอะไร ถามได้เลย</span></h2>
       <p className="mt-1 text-xs text-stone-500">
         ตอบจากคลังวัตถุดิบของร้านเท่านั้น ไม่รู้จะบอกว่าไม่รู้ · กรุณาอย่าพิมพ์ข้อมูลส่วนตัว (ข้อความถูกเก็บแบบปิดข้อมูลส่วนตัว 30 วัน)
@@ -155,7 +155,7 @@ function Assistant({ t, addStatus, onAdd, nameOf, sessionId }: { t: Turn; sessio
       )}
 
       {r?.handoff?.reason === 'privacy' ? (
-        <a href="/contact?topic=privacy" className="mt-2 inline-block rounded border border-stone-400 bg-white px-2 py-1 text-xs underline">ติดต่อทีมงานเรื่องข้อมูลส่วนตัว</a>
+        <a href="/contact?topic=privacy" className="mt-2 inline-block rounded border border-stone-400 bg-card px-2 py-1 text-xs underline">ติดต่อทีมงานเรื่องข้อมูลส่วนตัว</a>
       ) : (r?.answer_type === 'handoff' || r?.offer_handoff) && (
         <HandoffForm sessionId={sessionId} reason={handoffReason(r)} />
       )}

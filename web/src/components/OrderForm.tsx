@@ -75,7 +75,7 @@ export default function OrderForm({ items, totalThb, bottles, onPlaced }: Props)
       </label>
       {errors.length > 0 && <ul className="text-xs text-red-700">{errors.map((x) => <li key={x}>{x}</li>)}</ul>}
       <button type="submit" disabled={!canSubmit}
-        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md transition hover:bg-herb-900 disabled:bg-stone-300 disabled:shadow-none">
+        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md transition hover:bg-herb-850 disabled:bg-stone-300 disabled:shadow-none">
         {busy ? 'กำลังสั่ง…' : 'ยืนยันสั่งซื้อ ไปหน้าชำระเงิน'}
       </button>
     </form>

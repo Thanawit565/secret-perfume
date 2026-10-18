@@ -83,7 +83,7 @@ export default function PaymentPanel({ order, cred, onUpdated }: {
       {slip && <img src={`data:image/jpeg;base64,${slip}`} alt="ตัวอย่างสลิปที่แนบ" className="max-h-56 rounded-lg border border-stone-200" />}
       {error && <p className="text-red-700">{error}</p>}
       <button type="button" onClick={send} disabled={!slip || busy} data-testid="slip-send"
-        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-900 disabled:bg-stone-300 disabled:shadow-none">
+        className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-850 disabled:bg-stone-300 disabled:shadow-none">
         {busy ? 'กำลังส่ง…' : 'ส่งสลิป'}
       </button>
     </section>
