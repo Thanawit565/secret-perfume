@@ -66,7 +66,8 @@ export default function PaymentPanel({ order, cred, onUpdated }: {
       )}
       <div className="rounded-xl border border-stone-200 p-3 text-center">
         <p className="text-xs text-stone-500">สแกนจ่ายด้วยแอปธนาคาร (พร้อมเพย์)</p>
-        <img src={info.qr_svg} alt={`QR พร้อมเพย์ ยอด ${info.amount_thb} บาท`} width={220} height={220} className="mx-auto my-2 h-[220px] w-[220px]" data-testid="promptpay-qr" />
+        <img src={info.qr_svg} alt={`QR พร้อมเพย์ ยอด ${info.amount_thb} บาท`} width={220} height={220} className="mx-auto my-2 h-[236px] w-[236px] rounded-lg bg-white p-2" data-testid="promptpay-qr" />
+        {/* QR จากเซิร์ฟเวอร์พื้นโปร่งใส — ต้องมีพื้นขาวรอบจุดดำ แอปธนาคารถึงจะสแกนติดบนธีมมืด */}
         <p className="text-xl font-semibold tabular-nums">{info.amount_thb.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</p>
         <p className="text-xs text-stone-500">พร้อมเพย์ {info.promptpay_hint}</p>
       </div>

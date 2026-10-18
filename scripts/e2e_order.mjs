@@ -153,7 +153,8 @@ try {
   } else {
     check(await b.waitFor(`document.querySelector('[data-testid="promptpay-qr"]')?.complete && document.querySelector('[data-testid="promptpay-qr"]').naturalWidth > 100`, 10000),
       'หน้าชำระเงินแสดงรูป QR พร้อมเพย์');
-    check(await b.js(`document.querySelector('[data-testid="payment"]').innerText.includes('1,870.00') && document.querySelector('[data-testid="payment"]').innerText.includes('xxx')`),
+    check(await b.js(`getComputedStyle(document.querySelector('[data-testid="promptpay-qr"]')).backgroundColor === 'rgb(255, 255, 255)'`), 'QR มีพื้นขาว (สแกนติดบนธีมมืด)');
+  check(await b.js(`document.querySelector('[data-testid="payment"]').innerText.includes('1,870.00') && document.querySelector('[data-testid="payment"]').innerText.includes('xxx')`),
       'แสดงยอด 1,870.00 บาท และเลขพร้อมเพย์แบบปิดบางส่วน');
     check(await b.js(`!!document.querySelector('[data-testid="payment-notice"]')`), 'มีข้อความเล็กว่าร้านยังไม่เปิดขายจริง');
     check(await b.js(`document.querySelector('[data-testid="slip-send"]').disabled`), 'ยังไม่แนบสลิป -> ส่งไม่ได้');
