@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { adminCall, type AdminIngredient, type AdminOrder } from '../lib/api';
-import { FAMILY_TH, TIER_TH } from '../lib/labels';
+import { API_BASE, adminCall, type AdminIngredient, type AdminOrder } from '../lib/api';
+import { FAMILY_TH, ORDER_STATUS_TH as STATUS_TH, TIER_TH } from '../lib/labels';
 
 // F7 หน้าแอดมิน — สิทธิ์จริงตรวจที่ backend ทุกครั้ง (§21.1) หน้านี้แค่ซ่อนเมนูที่ role ใช้ไม่ได้
 // token เก็บใน sessionStorage (ผู้ใช้เลือก 2026-10-18): รอดการรีเฟรช แต่หายเมื่อปิดแท็บ · ไม่ใช้ localStorage
@@ -26,8 +26,8 @@ function saveSession(s: Session | null) {
 }
 
 type Tab = 'orders' | 'ingredients' | 'kb' | 'handoff';
-const STATUS_TH = { new: 'ใหม่', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
-const NEXT = { new: 'paid', paid: 'mixing', mixing: 'shipped' } as const;
+// เลื่อนสถานะด้วยปุ่มทั่วไป: new -> paid เฉพาะโหมด mock (พร้อมเพย์ต้องตรวจสลิป) · จัดส่งต้องกรอกเลขพัสดุ
+const NEXT = { new: 'paid', paid: 'mixing' } as const;
 
 // ลิงก์จาก Telegram: /admin?id= (ออเดอร์), ?handoff= / ?privacy= -> แท็บข้อความลูกค้า
 function startTab(role: Session['role']): Tab {
@@ -68,7 +68,7 @@ export default function AdminApp() {
         </nav>
         <span className="text-stone-500">{session.email} ({session.role}) · <button type="button" className="underline" onClick={() => setSession(null)}>ออกจากระบบ</button></span>
       </div>
-      {tab === 'orders' && <Orders call={call} />}
+      {tab === 'orders' && <Orders call={call} token={session.token} />}
       {tab === 'ingredients' && <Ingredients call={call} />}
       {tab === 'kb' && <Publish call={call} />}
       {tab === 'handoff' && <><HandoffQueue call={call} /><PrivacyQueue call={call} /></>}
@@ -103,52 +103,126 @@ function Login({ onDone, notice }: { onDone: (s: Session) => void; notice: strin
   );
 }
 
-function Orders({ call }: { call: Call }) {
+function Orders({ call, token }: { call: Call; token: string }) {
   const [items, setItems] = useState<AdminOrder[]>([]);
+  const [carriers, setCarriers] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState('');
   const [msg, setMsg] = useState('');
+  const [slipUrl, setSlipUrl] = useState<Record<string, string>>({});
   const focus = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('id') : null; // ลิงก์จากแจ้งเตือน
   const load = async () => {
-    const r = await call<{ items: AdminOrder[] }>('GET', `/api/admin/orders${filter ? `?status=${filter}` : ''}`);
-    if (r.ok) setItems(r.data.items);
+    const r = await call<{ items: AdminOrder[]; carriers: Record<string, string> }>('GET', `/api/admin/orders${filter ? `?status=${filter}` : ''}`);
+    if (r.ok) { setItems(r.data.items); setCarriers(r.data.carriers); }
   };
   useEffect(() => { load(); }, [filter]);
+  useEffect(() => () => Object.values(slipUrl).forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const done = (o: AdminOrder, r: { ok: boolean; message?: string }, text: string) => {
+    setMsg(r.ok ? `#${o.id.slice(0, 8)} ${text}` : (r as { message: string }).message);
+    load();
+  };
   async function advance(o: AdminOrder) {
     const next = NEXT[o.status as keyof typeof NEXT];
-    const r = await call('PATCH', `/api/admin/orders/${o.id}`, { status: next });
-    setMsg(r.ok ? `#${o.id.slice(0, 8)} -> ${STATUS_TH[next]}` : r.message);
-    load();
+    done(o, await call('PATCH', `/api/admin/orders/${o.id}`, { status: next }), `-> ${STATUS_TH[next]}`);
   }
+  async function showSlip(o: AdminOrder) {
+    // รูปสลิปต้องแนบ token -> ดึงเป็น blob แล้วแสดงในหน้า (ไม่มีลิงก์สาธารณะ)
+    const res = await fetch(`${API_BASE}/api/admin/orders/${o.id}/slip/${o.slip!.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return setMsg('เปิดสลิปไม่ได้ (อาจถูกลบตามระยะเวลาแล้ว)');
+    const url = URL.createObjectURL(await res.blob());
+    setSlipUrl((m) => ({ ...m, [o.id]: url }));
+  }
+  async function review(o: AdminOrder, decision: 'approve' | 'reject') {
+    let reason = '';
+    if (decision === 'reject') {
+      reason = prompt('เหตุผลที่ปฏิเสธ (ลูกค้าจะเห็นข้อความนี้ ห้ามใส่ข้อมูลส่วนบุคคล)', 'ยอดเงินไม่ตรงกับคำสั่งซื้อ') ?? '';
+      if (!reason.trim()) return;
+    } else if (!confirm(`ยืนยันว่าได้รับเงิน ${o.amount_thb.toLocaleString('th-TH')} บาท ตรงกับสลิปแล้ว?`)) return;
+    done(o, await call('POST', `/api/admin/orders/${o.id}/payment`, { decision, reason }), decision === 'approve' ? 'ยืนยันการชำระแล้ว' : 'ปฏิเสธสลิปแล้ว');
+  }
+  async function ship(o: AdminOrder, carrier: string, tracking_no: string) {
+    done(o, await call('POST', `/api/admin/orders/${o.id}/ship`, { carrier, tracking_no }), `จัดส่งแล้ว (${tracking_no.toUpperCase()})`);
+  }
+
   return (
-    <section data-testid="admin-orders">
-      <div className="flex items-center gap-3 text-sm">
+    <section data-testid="admin-orders" className="space-y-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
         <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="กรองสถานะ" className="rounded border border-stone-300 px-2 py-1">
           <option value="">ทุกสถานะ</option>
           {Object.entries(STATUS_TH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <span className="text-stone-500">{items.length} รายการ · ข้อมูลติดต่อลูกค้าเป็นข้อมูลส่วนบุคคล การเปิดดูถูกบันทึก</span>
-        {msg && <span className="text-stone-700">{msg}</span>}
+        <span className="text-stone-500">{items.length} รายการ · ชื่อ ที่อยู่ เบอร์ และสลิปเป็นข้อมูลส่วนบุคคล การเปิดดูถูกบันทึก</span>
+        {msg && <span className="text-stone-800" data-testid="orders-msg">{msg}</span>}
       </div>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs text-stone-500"><tr><th>#</th><th>วันที่</th><th>ไซส์</th><th>ชื่อน้ำหอม</th><th>ลูกค้า</th><th>ลบอัตโนมัติ</th><th>สถานะ</th><th /></tr></thead>
-          <tbody>
-            {items.map((o) => (
-              <tr key={o.id} data-order={o.id} className={'border-t border-stone-200 ' + (focus === o.id ? 'bg-amber-50' : '')}>
-                <td className="py-1.5 font-mono text-xs">{o.id.slice(0, 8)}</td>
-                <td>{new Date(o.created_at).toLocaleString('th-TH')}</td>
-                <td className="text-xs">{(o.items?.length ? o.items : [{ size_ml: o.size_ml, qty: 1 }]).map((i, n) => <div key={n}>{i.size_ml} ml ×{i.qty}</div>)}</td>
-                <td>{(o.items?.length ? o.items.map((i) => i.perfume_name ?? '…') : [o.perfume_name ?? '…']).map((p, n) => <div key={n}>{p}</div>)}</td>
-                <td>{o.customer_name} · {o.contact}</td>
-                <td className="text-xs text-stone-500">{o.delete_after}</td>
-                <td data-status={o.status}>{STATUS_TH[o.status]}</td>
-                <td>{o.status in NEXT && <button type="button" onClick={() => advance(o)} className="rounded border border-stone-400 px-2 py-0.5 text-xs" data-advance={o.id}>→ {STATUS_TH[NEXT[o.status as keyof typeof NEXT]]}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {items.map((o) => (
+        <article key={o.id} data-order={o.id}
+          className={'rounded-lg border p-3 ' + (o.status === 'slip_submitted' ? 'border-amber-300 bg-amber-50' : focus === o.id ? 'border-stone-300 bg-amber-50' : 'border-stone-200 bg-white')}>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="font-mono text-xs">#{o.id.slice(0, 8)}</span>
+            <span data-status={o.status} className="rounded bg-stone-900 px-1.5 text-xs text-white">{STATUS_TH[o.status]}</span>
+            <span className="font-semibold tabular-nums">{o.amount_thb.toLocaleString('th-TH')} บาท</span>
+            <span className="text-xs text-stone-500">{o.payment_mode === 'mock' ? 'ทดสอบ (mock)' : 'พร้อมเพย์'} · {new Date(o.created_at).toLocaleString('th-TH')} · ลบอัตโนมัติ {o.delete_after}</span>
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="text-xs">
+              {(o.items?.length ? o.items : [{ size_ml: o.size_ml, qty: 1, perfume_name: o.perfume_name }]).map((i, n) => (
+                <div key={n}>{i.perfume_name ?? '…'} · {i.size_ml} ml ×{i.qty}</div>
+              ))}
+            </div>
+            <div className="text-xs" data-testid="ship-to">
+              <div className="font-medium">{o.customer_name} · {o.contact}{o.line_id ? ` · LINE ${o.line_id}` : ''}</div>
+              {o.ship_address && <div className="whitespace-pre-line text-stone-700">{o.ship_address} {o.ship_postcode}</div>}
+            </div>
+          </div>
+
+          {o.slip && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span>สลิปล่าสุด: {{ pending: 'รอตรวจ', approved: 'ผ่าน', rejected: 'ไม่ผ่าน' }[o.slip.status]}</span>
+              {o.slip.reused && <span className="rounded bg-red-600 px-1.5 text-white" data-testid="slip-reused">รูปนี้เคยถูกส่งกับออเดอร์อื่น — ตรวจให้ดี</span>}
+              {!slipUrl[o.id] && <button type="button" onClick={() => showSlip(o)} className="rounded border border-stone-400 px-2 py-0.5" data-show-slip={o.id}>ดูสลิป</button>}
+            </div>
+          )}
+          {slipUrl[o.id] && <img src={slipUrl[o.id]} alt="สลิปการโอน" className="mt-2 max-h-96 rounded border border-stone-200" data-slip-img={o.id} />}
+          {o.slip_reject_reason && o.status === 'new' && <p className="mt-1 text-xs text-red-700">ปฏิเสธไปแล้ว: {o.slip_reject_reason} (รอลูกค้าแนบใหม่)</p>}
+
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {o.status === 'slip_submitted' && (
+              <>
+                <button type="button" onClick={() => review(o, 'approve')} className="rounded bg-herb-800 px-3 py-1 text-xs text-white" data-approve={o.id}>ยืนยันการชำระ</button>
+                <button type="button" onClick={() => review(o, 'reject')} className="rounded border border-red-400 px-3 py-1 text-xs text-red-700" data-reject={o.id}>ปฏิเสธสลิป</button>
+              </>
+            )}
+            {o.status in NEXT && (o.status !== 'new' || o.payment_mode === 'mock') && (
+              <button type="button" onClick={() => advance(o)} className="rounded border border-stone-400 px-2 py-0.5 text-xs" data-advance={o.id}>
+                → {STATUS_TH[NEXT[o.status as keyof typeof NEXT]]}</button>
+            )}
+            {(o.status === 'mixing' || o.status === 'shipped') && <ShipForm o={o} carriers={carriers} onShip={ship} />}
+            {(o.status === 'shipped' || o.status === 'delivered') && o.tracking_no && (
+              <span className="text-xs text-stone-600">{carriers[o.carrier ?? ''] ?? o.carrier} · <span className="font-mono">{o.tracking_no}</span>
+                {o.delivered_at && ` · ลูกค้ากดรับของ ${new Date(o.delivered_at).toLocaleString('th-TH')}`}</span>
+            )}
+          </div>
+        </article>
+      ))}
     </section>
+  );
+}
+
+function ShipForm({ o, carriers, onShip }: { o: AdminOrder; carriers: Record<string, string>; onShip: (o: AdminOrder, c: string, t: string) => void }) {
+  const [carrier, setCarrier] = useState(o.carrier ?? 'thaipost');
+  const [no, setNo] = useState(o.tracking_no ?? '');
+  const [open, setOpen] = useState(o.status === 'mixing');
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs underline">แก้เลขพัสดุ</button>;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onShip(o, carrier, no); }} className="flex flex-wrap items-center gap-2 text-xs" data-ship-form={o.id}>
+      <select value={carrier} onChange={(e) => setCarrier(e.target.value)} aria-label="ขนส่ง" className="rounded border border-stone-300 px-2 py-1">
+        {Object.entries(carriers).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+      <input value={no} onChange={(e) => setNo(e.target.value)} placeholder="เลขพัสดุ" aria-label="เลขพัสดุ" maxLength={40}
+        className="w-44 rounded border border-stone-300 px-2 py-1 font-mono" />
+      <button type="submit" disabled={no.trim().length < 6} className="rounded bg-stone-900 px-3 py-1 text-white disabled:bg-stone-300">
+        {o.status === 'mixing' ? 'จัดส่งแล้ว + บันทึกเลขพัสดุ' : 'บันทึก'}</button>
+    </form>
   );
 }
 

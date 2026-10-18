@@ -1,18 +1,24 @@
-"""F6 สั่งซื้อ (Demo) — POST /api/orders, GET /api/orders/{id}?t=, POST /api/orders/{id}/pay-mock?t= (PRD §11)"""
+"""F6 สั่งซื้อ — POST /api/orders, GET /api/orders/{id}?t= (PRD §11)
+
+ชำระเงิน: โหมด promptpay = QR + แนบสลิป (แอดมินตรวจ) · โหมด mock = ปุ่มจำลอง (ใช้ในเทสต์/dev)
+หลังจัดส่ง ลูกค้ากด "ได้รับของแล้ว" เอง (ผู้ใช้ตัดสิน 2026-10-18)
+"""
+import re
 from typing import Literal
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
 from app.db import get_conn
 from app.engine.config import DEFAULT
 from app.engine.repo import load_for
 from app.engine.rules import BlendError, evaluate
-from app.orders import MAX_ITEMS, create_blend, create_cart_order, find_order, public_order
-from app.queue import enqueue_order_jobs
+from app.orders import MAX_ITEMS, Shipping, create_blend, create_cart_order, find_order, public_order
+from app.payment import SlipError, decode_slip, masked_id, promptpay_payload, qr_svg_data_uri
+from app.queue import enqueue, enqueue_order_jobs
 from app.ratelimit import allow
 from app.routers.blend import Selection
 
@@ -43,9 +49,20 @@ class OrderRequest(BaseModel):
     reorder: Reorder | None = None
     size: Literal["trial", "full"] | None = None
     customer_name: str = Field(min_length=1, max_length=100)
-    contact: str = Field(min_length=3, max_length=200)
+    phone: str = Field(min_length=9, max_length=20)
+    ship_address: str = Field(min_length=10, max_length=300)
+    ship_postcode: str = Field(pattern=r"^\d{5}$")
+    line_id: str | None = Field(None, max_length=50)
     consent: bool
     accept_clash: bool = False
+
+    @field_validator("phone")
+    @classmethod
+    def thai_phone(cls, v: str) -> str:
+        digits = re.sub(r"[\s\-]", "", v)
+        if not re.fullmatch(r"0\d{8,9}", digits):
+            raise ValueError("เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0")
+        return digits
 
 
 def _err(code: str, message_th: str, status: int = 422):
@@ -93,7 +110,7 @@ async def place_order(req: OrderRequest, request: Request, conn: psycopg.Connect
     if not await allow("order", ip, ORDER_LIMIT_PER_MIN):
         _err("rate_limited", "สั่งถี่เกินไป รอสักครู่แล้วลองใหม่", 429)
     if not req.consent:  # §20.5: ต้องยินยอมก่อนเก็บชื่อ/ช่องทางติดต่อ
-        _err("consent_required", "ต้องยินยอมให้เก็บชื่อและช่องทางติดต่อเพื่อใช้ติดต่อเรื่องคำสั่งซื้อก่อน")
+        _err("consent_required", "ต้องยินยอมให้เก็บชื่อ ที่อยู่ และเบอร์โทรเพื่อจัดส่งและติดต่อเรื่องคำสั่งซื้อก่อน")
     cart = _cart(req)
     if sum(i.qty for i in cart) > MAX_BOTTLES:
         _err("too_many", f"สั่งได้ไม่เกิน {MAX_BOTTLES} ขวดต่อออเดอร์")
@@ -103,7 +120,8 @@ async def place_order(req: OrderRequest, request: Request, conn: psycopg.Connect
     except HTTPException:
         conn.rollback()  # ไม่ทิ้งสูตรกำพร้าไว้เมื่อรายการใดรายการหนึ่งไม่ผ่าน
         raise
-    order_id, token = create_cart_order(conn, resolved, req.customer_name, req.contact)
+    ship = Shipping(req.ship_address, req.ship_postcode, req.line_id)
+    order_id, token = create_cart_order(conn, resolved, req.customer_name, req.phone, ship)
     conn.commit()  # ต้องบันทึกก่อนส่งงานเข้า queue ไม่งั้น worker อาจหาออเดอร์ไม่เจอ
     queued = await enqueue_order_jobs(str(order_id), *dict.fromkeys(str(b) for b, _, _ in resolved))
     return {
@@ -135,3 +153,60 @@ def pay_mock(order_id: UUID, t: str | None = Query(None), conn: psycopg.Connecti
         conn.commit()
         row = find_order(conn, order_id, t)
     return public_order(row)
+
+
+def _owned(conn: psycopg.Connection, order_id: UUID, t: str | None) -> dict:
+    row = find_order(conn, order_id, t)
+    if row is None:
+        raise HTTPException(404, detail=NOT_FOUND)
+    return row
+
+
+@router.get("/{order_id}/payment")
+def payment_info(order_id: UUID, t: str | None = Query(None), conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    """QR พร้อมเพย์ของออเดอร์ — ยอดเงินจากฐานข้อมูลเท่านั้น"""
+    s = get_settings()
+    row = _owned(conn, order_id, t)
+    if row["payment_mode"] != "promptpay" or not s.PROMPTPAY_ID.strip():
+        raise HTTPException(404, detail="ออเดอร์นี้ไม่ได้ชำระด้วยพร้อมเพย์")
+    amount = float(row["amount_thb"])
+    return {"amount_thb": amount, "promptpay_hint": masked_id(s.PROMPTPAY_ID),
+            "qr_svg": qr_svg_data_uri(promptpay_payload(s.PROMPTPAY_ID, amount)), "notice_th": s.PAYMENT_NOTICE_TH or None}
+
+
+class SlipIn(BaseModel):
+    image_b64: str = Field(min_length=10, max_length=3_000_000)  # ~2 MB หลัง decode
+
+
+@router.post("/{order_id}/slip")
+async def upload_slip(order_id: UUID, body: SlipIn, request: Request, t: str | None = Query(None),
+                      conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    ip = request.client.host if request.client else "unknown"
+    if not await allow("slip", ip, 5):
+        _err("rate_limited", "ส่งถี่เกินไป รอสักครู่แล้วลองใหม่", 429)
+    row = _owned(conn, order_id, t)
+    if row["payment_mode"] != "promptpay":
+        _err("bad_request", "ออเดอร์นี้ไม่ได้ชำระด้วยพร้อมเพย์")
+    if row["status"] != "new":
+        _err("bad_status", "ออเดอร์นี้ส่งสลิปแล้ว หรือชำระเงินเรียบร้อยแล้ว", 409)
+    try:
+        raw, mime, sha = decode_slip(body.image_b64)
+    except SlipError as e:
+        _err("bad_slip", str(e))
+    slip = conn.execute("INSERT INTO payment_slips (order_id, image, mime, sha256) VALUES (%s, %s, %s, %s) RETURNING id",
+                        (order_id, raw, mime, sha)).fetchone()
+    conn.execute("UPDATE orders SET status = 'slip_submitted', slip_reject_reason = NULL WHERE id = %s AND status = 'new'", (order_id,))
+    conn.commit()  # ก่อน enqueue
+    await enqueue("notify_slip", slip["id"], job_id=f"slip:{slip['id']}")
+    return public_order(find_order(conn, order_id, t))
+
+
+@router.post("/{order_id}/received")
+def mark_received(order_id: UUID, t: str | None = Query(None), conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    """ลูกค้ากดว่าได้รับของแล้ว (shipped -> delivered) กดซ้ำไม่เปลี่ยนอะไร"""
+    row = _owned(conn, order_id, t)
+    if row["status"] not in ("shipped", "delivered"):
+        _err("bad_status", "ยังกดได้รับของไม่ได้ — ออเดอร์ยังไม่ได้จัดส่ง", 409)
+    conn.execute("UPDATE orders SET status = 'delivered', delivered_at = now() WHERE id = %s AND status = 'shipped'", (order_id,))
+    conn.commit()
+    return public_order(find_order(conn, order_id, t))

@@ -10,13 +10,14 @@ from typing import Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.auth import audit, login, require_role
 from app.compliance.claims import find_forbidden
 from app.db import get_conn
 from app.kb import FAMILIES
+from app.payment import CARRIERS, TRACKING_RE
 from app.queue import enqueue
 from app.ratelimit import allow
 
@@ -27,7 +28,10 @@ ING_COLS = ("slug", "name_th", "name_en", "note_tier", "family", "tone", "intens
             "plant_info_th", "safety_flags", "max_pct", "safety_verified", "is_active", "source_ref", "source_url",
             "verified_by", "verified_at", "internal_note")
 EMBED_FIELDS = ("name_th", "family", "description_th")
-NEXT_STATUS = {"new": "paid", "paid": "mixing", "mixing": "shipped"}
+# ปุ่ม "เลื่อนสถานะ" ทั่วไป: new -> paid เฉพาะออเดอร์โหมด mock (พร้อมเพย์ต้องผ่านการตรวจสลิป)
+# mixing -> shipped ต้องกรอกขนส่ง + เลขพัสดุ (/ship) · shipped -> delivered ลูกค้ากดเอง
+NEXT_STATUS = {"new": "paid", "paid": "mixing"}
+ORDER_STATUSES = ("new", "slip_submitted", "paid", "mixing", "shipped", "delivered")
 
 
 # ---------------- auth ----------------
@@ -298,39 +302,124 @@ def set_privacy_status(request_id: UUID, body: PrivacyStatusIn, user: dict = Dep
 
 # ---------------- ออเดอร์ (admin เท่านั้น) ----------------
 @router.get("/api/admin/orders")
-def list_orders(status: Literal["new", "paid", "mixing", "shipped"] | None = None, user: dict = Depends(ADMINS),
+def list_orders(status: Literal[ORDER_STATUSES] | None = None, user: dict = Depends(ADMINS),
                 conn: psycopg.Connection = Depends(get_conn)) -> dict:
     rows = conn.execute(
-        "SELECT o.id, o.status, o.size_ml, o.amount_thb, o.payment_mode, o.customer_name, o.contact, o.created_at, o.paid_at, "
+        "SELECT o.id, o.status, o.size_ml, o.amount_thb, o.payment_mode, o.customer_name, o.contact, o.line_id, o.ship_address, "
+        "o.ship_postcode, o.slip_reject_reason, o.carrier, o.tracking_no, o.shipped_at, o.delivered_at, o.created_at, o.paid_at, "
         "o.delete_after, b.selection, b.perfume_name, "
         "(SELECT coalesce(json_agg(json_build_object('size_ml', i.size_ml, 'qty', i.qty, 'selection', ib.selection, "
         "'perfume_name', ib.perfume_name) ORDER BY i.position), '[]'::json) "
-        " FROM order_items i JOIN blends ib ON ib.id = i.blend_id WHERE i.order_id = o.id) AS items "
+        " FROM order_items i JOIN blends ib ON ib.id = i.blend_id WHERE i.order_id = o.id) AS items, "
+        # สลิปล่าสุด + เตือนเมื่อไฟล์เดียวกันเคยถูกส่งกับออเดอร์อื่น (กันสลิปเก่า)
+        "(SELECT json_build_object('id', s.id, 'status', s.status, 'created_at', s.created_at, "
+        "  'reused', EXISTS (SELECT 1 FROM payment_slips x WHERE x.sha256 = s.sha256 AND x.order_id <> s.order_id)) "
+        " FROM payment_slips s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS slip "
         "FROM orders o JOIN blends b ON b.id = o.blend_id "
-        + ("WHERE o.status = %s " if status else "") + "ORDER BY o.created_at DESC LIMIT 200",
+        + ("WHERE o.status = %s " if status else "") + "ORDER BY (o.status = 'slip_submitted') DESC, o.created_at DESC LIMIT 200",
         (status,) if status else (),
     ).fetchall()
     audit(conn, user["id"], "order.list", f"status:{status or 'all'} count:{len(rows)}")  # ดูข้อมูลลูกค้า = ต้องบันทึก (§21.6)
     conn.commit()
+
+    def iso(v):
+        return v.isoformat() if v else None
+
     return {"items": [{**r, "id": str(r["id"]), "amount_thb": float(r["amount_thb"]), "created_at": r["created_at"].isoformat(),
-                       "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None, "delete_after": r["delete_after"].isoformat()}
-                      for r in rows]}
+                       "paid_at": iso(r["paid_at"]), "shipped_at": iso(r["shipped_at"]), "delivered_at": iso(r["delivered_at"]),
+                       "delete_after": r["delete_after"].isoformat()} for r in rows],
+            "carriers": {k: v[0] for k, v in CARRIERS.items()}}
 
 
 class StatusIn(BaseModel):
-    status: Literal["paid", "mixing", "shipped"]
+    status: Literal["paid", "mixing"]
 
 
 @router.patch("/api/admin/orders/{order_id}")
 def set_status(order_id: UUID, body: StatusIn, user: dict = Depends(ADMINS), conn: psycopg.Connection = Depends(get_conn)) -> dict:
-    """เดินหน้าได้ทีละขั้นเท่านั้น new -> paid -> mixing -> shipped"""
-    row = conn.execute("SELECT status FROM orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
+    """เดินหน้าได้ทีละขั้นเท่านั้น"""
+    row = conn.execute("SELECT status, payment_mode FROM orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
     if row is None:
         raise HTTPException(404, detail="ไม่พบออเดอร์")
+    if body.status == "paid" and row["payment_mode"] != "mock":
+        raise HTTPException(409, detail="ออเดอร์พร้อมเพย์ต้องยืนยันการชำระจากสลิป")
     if NEXT_STATUS.get(row["status"]) != body.status:
-        raise HTTPException(409, detail=f"เปลี่ยนจาก {row['status']} เป็น {body.status} ไม่ได้ (ต้องเป็น {NEXT_STATUS.get(row['status'], '-')})")
+        raise HTTPException(409, detail=f"เปลี่ยนจาก {row['status']} เป็น {body.status} ไม่ได้")
     conn.execute("UPDATE orders SET status = %s" + (", paid_at = coalesce(paid_at, now())" if body.status == "paid" else "")
                  + " WHERE id = %s", (body.status, order_id))
     audit(conn, user["id"], "order.status", f"order:{order_id} {row['status']}->{body.status}")
     conn.commit()
     return {"id": str(order_id), "status": body.status}
+
+
+@router.get("/api/admin/orders/{order_id}/slip/{slip_id}")
+def view_slip(order_id: UUID, slip_id: int, user: dict = Depends(ADMINS), conn: psycopg.Connection = Depends(get_conn)) -> Response:
+    """รูปสลิป — เปิดได้เฉพาะแอดมินที่ล็อกอิน ไม่มีลิงก์สาธารณะ · บันทึกทุกครั้งที่เปิดดู"""
+    row = conn.execute("SELECT image, mime FROM payment_slips WHERE id = %s AND order_id = %s", (slip_id, order_id)).fetchone()
+    if row is None:
+        raise HTTPException(404, detail="ไม่พบสลิป (อาจถูกลบตามระยะเวลาแล้ว)")
+    audit(conn, user["id"], "slip.view", f"order:{order_id} slip:{slip_id}")
+    conn.commit()
+    return Response(bytes(row["image"]), media_type=row["mime"], headers={"Cache-Control": "no-store"})
+
+
+class PaymentReviewIn(BaseModel):
+    decision: Literal["approve", "reject"]
+    reason: str = Field("", max_length=200)  # เหตุผลที่ลูกค้าเห็น — ห้ามใส่ข้อมูลส่วนบุคคล
+
+
+@router.post("/api/admin/orders/{order_id}/payment")
+def review_payment(order_id: UUID, body: PaymentReviewIn, user: dict = Depends(ADMINS),
+                   conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    row = conn.execute("SELECT status FROM orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, detail="ไม่พบออเดอร์")
+    if row["status"] != "slip_submitted":
+        raise HTTPException(409, detail="ออเดอร์นี้ไม่ได้รอตรวจสลิป")
+    if body.decision == "reject" and not body.reason.strip():
+        raise HTTPException(422, detail="ใส่เหตุผลที่ปฏิเสธ (ลูกค้าจะเห็นข้อความนี้)")
+    approve = body.decision == "approve"
+    conn.execute("UPDATE payment_slips SET status = %s, reviewed_by = %s, reviewed_at = now() "
+                 "WHERE order_id = %s AND status = 'pending'", ("approved" if approve else "rejected", user["id"], order_id))
+    if approve:
+        conn.execute("UPDATE orders SET status = 'paid', paid_at = now(), slip_reject_reason = NULL WHERE id = %s", (order_id,))
+    else:
+        conn.execute("UPDATE orders SET status = 'new', slip_reject_reason = %s WHERE id = %s", (body.reason.strip(), order_id))
+    audit(conn, user["id"], "order.payment", f"order:{order_id} {body.decision}")
+    conn.commit()
+    return {"id": str(order_id), "status": "paid" if approve else "new"}
+
+
+class ShipIn(BaseModel):
+    carrier: str
+    tracking_no: str = Field(min_length=6, max_length=40)
+
+    @field_validator("carrier")
+    @classmethod
+    def _carrier(cls, v: str) -> str:
+        if v not in CARRIERS:
+            raise ValueError("ไม่รู้จักขนส่งนี้")
+        return v
+
+    @field_validator("tracking_no")
+    @classmethod
+    def _tracking(cls, v: str) -> str:
+        v = v.strip().upper()
+        if not TRACKING_RE.fullmatch(v):
+            raise ValueError("เลขพัสดุใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และขีด")
+        return v
+
+
+@router.post("/api/admin/orders/{order_id}/ship")
+def ship_order(order_id: UUID, body: ShipIn, user: dict = Depends(ADMINS), conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    """mixing -> shipped พร้อมขนส่ง + เลขพัสดุ · แก้เลขได้ขณะยัง shipped (กรอกผิด)"""
+    row = conn.execute("SELECT status FROM orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, detail="ไม่พบออเดอร์")
+    if row["status"] not in ("mixing", "shipped"):
+        raise HTTPException(409, detail="จัดส่งได้หลังผสมเสร็จ (สถานะกำลังผสม)")
+    conn.execute("UPDATE orders SET status = 'shipped', carrier = %s, tracking_no = %s, shipped_at = coalesce(shipped_at, now()) "
+                 "WHERE id = %s", (body.carrier, body.tracking_no, order_id))
+    audit(conn, user["id"], "order.ship", f"order:{order_id} {row['status']}->shipped {body.carrier}")
+    conn.commit()
+    return {"id": str(order_id), "status": "shipped", "carrier": body.carrier, "tracking_no": body.tracking_no}

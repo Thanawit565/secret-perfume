@@ -27,13 +27,13 @@ def _limit(name: str, per_min: int):
 def notice() -> dict:
     """ตัวเลขในหน้า /privacy มาจากที่นี่ (ดึงตอน build) — แก้ config ที่เดียว หน้าเว็บตรงตามเสมอ"""
     from app.ai.templates import ADVERSE_REACTION
-    from app.privacy.retention import BLEND_DAYS, HANDOFF_CONTACT_DAYS, MAX_CONTACT_DAYS, PRIVACY_CONTACT_DAYS
+    from app.privacy.retention import BLEND_DAYS, HANDOFF_CONTACT_DAYS, MAX_CONTACT_DAYS, PRIVACY_CONTACT_DAYS, SLIP_DAYS
 
     s = get_settings()
     return {"version": s.PRIVACY_NOTICE_VERSION, "retention_days": {
         "order_contact": s.RETENTION_DAYS_ORDER, "chat": s.RETENTION_DAYS_CHAT, "blend": BLEND_DAYS,
         "handoff_contact_after_close": HANDOFF_CONTACT_DAYS, "privacy_contact_after_resolve": PRIVACY_CONTACT_DAYS,
-        "contact_max": MAX_CONTACT_DAYS},
+        "contact_max": MAX_CONTACT_DAYS, "slip_after_review": SLIP_DAYS},
         "handoff_sla": s.HANDOFF_SLA_TEXT, "privacy_response_days": 7,
         "adverse_reaction_th": ADVERSE_REACTION}  # หน้าติดต่อใช้ข้อความเดียวกับแชท (§22.4 template)
 

@@ -197,14 +197,16 @@ def test_order_status_moves_forward_one_step_only(users):
         h = H(ADMIN_EMAIL)
         url = f"/api/admin/orders/{order_id}"
         assert client.patch(url, headers=h, json={"status": "mixing"}).status_code == 409  # ข้ามขั้นไม่ได้
-        for s in ("paid", "mixing", "shipped"):
+        for s in ("paid", "mixing"):
             assert client.patch(url, headers=h, json={"status": s}).json()["status"] == s
+        assert client.patch(url, headers=h, json={"status": "shipped"}).status_code == 422  # จัดส่งต้องมีเลขพัสดุ (/ship)
+        assert client.post(f"{url}/ship", headers=h, json={"carrier": "flash", "tracking_no": "TH0123456789"}).json()["status"] == "shipped"
         assert client.patch(url, headers=h, json={"status": "paid"}).status_code == 409  # ถอยหลังไม่ได้
         listed = client.get("/api/admin/orders", headers=h, params={"status": "shipped"}).json()["items"]
         assert any(o["id"] == str(order_id) and o["contact"] == "0811111111" for o in listed)
         with connect() as c:
             acts = [a["action"] for a in c.execute("SELECT action FROM audit_log WHERE actor_id = %s", (users[0],))]
-        assert acts.count("order.status") >= 3 and "order.list" in acts  # ดูข้อมูลลูกค้าถูกบันทึก
+        assert acts.count("order.status") >= 2 and "order.ship" in acts and "order.list" in acts  # ดูข้อมูลลูกค้าถูกบันทึก
     finally:
         with connect() as c:
             c.execute("DELETE FROM consents WHERE subject_ref = %s", (str(order_id),))

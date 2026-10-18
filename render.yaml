@@ -37,8 +37,10 @@ services:
         value: "90"
       - key: HANDOFF_SLA_TEXT
         value: ภายใน 24 ชั่วโมง
-      - key: PAYMENT_MODE
-        value: mock
+      - key: PAYMENT_MODE       # QR พร้อมเพย์ + แนบสลิป (ผู้ใช้ตัดสิน 2026-10-18)
+        value: promptpay
+      - key: PROMPTPAY_ID       # เบอร์ที่ผูกพร้อมเพย์ของเจ้าของ (อยู่ใน QR ที่ลูกค้าเห็นอยู่แล้ว ไม่ใช่ความลับ)
+        value: "0805654594"
       - key: LLM_MODEL_PRIMARY
         value: gemini-3.5-flash-lite
       - key: LLM_MODEL_FALLBACK

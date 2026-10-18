@@ -28,7 +28,7 @@ def get(path):
 
 
 o = post("/api/orders", {"selection": {"top": ["bergamot-fcf"], "heart": ["lavender"], "base": ["cedarwood"]}, "size": "trial",
-                         "customer_name": "ทดสอบ คิว", "contact": "line: queue_test", "consent": True})
+                         "customer_name": "ทดสอบ คิว", "phone": "0812345678", "ship_address": "99/1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ", "ship_postcode": "10110", "consent": True})
 print(f"สร้างออเดอร์ {o['order_id'][:8]} · jobs_queued={o['jobs_queued']}")
 t0, ok = time.time(), False
 try:

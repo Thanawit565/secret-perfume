@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { getOrder, type OrderView } from '../lib/api';
 import { forgetAllOrders, forgetOrder, getSavedOrders, type SavedOrder } from '../lib/cart';
+import { ORDER_STATUS_TH as STATUS_TH, ORDER_STEPS } from '../lib/labels';
 
 // ออเดอร์ของฉัน (/my-orders) — ไม่มีระบบสมาชิก: เบราว์เซอร์เครื่องนี้จำลิงก์ออเดอร์ที่สั่งไว้ แล้วถามสถานะล่าสุดจาก server
 
-const STATUS_TH = { new: 'รอชำระเงิน', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
-const STATUS_STEP = { new: 0, paid: 1, mixing: 2, shipped: 3 } as const;
 
 type Row = SavedOrder & { order?: OrderView | null; failed?: boolean };
 
@@ -58,13 +57,22 @@ export default function MyOrders() {
               <>
                 <p className="mt-1 text-sm text-stone-600">{o.bottles} ขวด · {o.amount_thb.toLocaleString('th-TH')} บาท · {names.join(', ')}</p>
                 <ol className="mt-3 flex gap-1" aria-label={`สถานะ ${STATUS_TH[o.status]}`}>
-                  {(Object.keys(STATUS_TH) as (keyof typeof STATUS_TH)[]).map((s) => (
+                  {ORDER_STEPS.map((s, step) => (
                     <li key={s} className="flex-1">
-                      <div className={'h-1.5 rounded-full transition-colors duration-500 ' + (STATUS_STEP[s] <= STATUS_STEP[o.status] ? 'bg-herb-600' : 'bg-stone-200')} />
+                      <div className={'h-1.5 rounded-full transition-colors duration-500 ' + (step <= ORDER_STEPS.indexOf(o.status) ? 'bg-herb-600' : 'bg-stone-200')} />
                       <p className={'mt-1 text-[11px] ' + (s === o.status ? 'font-semibold text-herb-800' : 'text-stone-400')}>{STATUS_TH[s]}</p>
                     </li>
                   ))}
                 </ol>
+                {o.shipping.tracking_no && (
+                  <p className="mt-2 text-sm" data-testid="my-order-tracking">
+                    {o.shipping.carrier_name} · เลขพัสดุ <span className="font-mono">{o.shipping.tracking_no}</span>
+                    {o.shipping.tracking_url && <> · <a href={o.shipping.tracking_url} target="_blank" rel="noopener noreferrer" className="text-herb-800 underline">ติดตามพัสดุ</a></>}
+                  </p>
+                )}
+                {o.status === 'new' && o.payment_mode === 'promptpay' && (
+                  <p className="mt-2 text-sm text-amber-800">{o.slip_reject_reason ? `สลิปไม่ผ่าน: ${o.slip_reject_reason} — แนบใหม่ในหน้ารายละเอียด` : 'ยังไม่ได้แนบสลิป'}</p>
+                )}
               </>
             )}
             <div className="mt-3 flex flex-wrap gap-3 text-sm">

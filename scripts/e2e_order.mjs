@@ -1,8 +1,45 @@
-// e2e สั่งซื้อแบบตะกร้า (2026-10-18): builder ทีละขั้น -> ใส่ตะกร้า 2 สูตร -> ตะกร้า -> สั่ง -> หน้าออเดอร์ (mood card ทุกสูตรจาก worker จริง)
-//   -> จ่ายจำลอง -> ออเดอร์ของฉัน -> ใส่ขวดเต็มสูตรเดิมลงตะกร้า -> สั่งซ้ำ
+// e2e สั่งซื้อแบบตะกร้า (2026-10-18): builder ทีละขั้น -> ใส่ตะกร้า 2 สูตร -> ตะกร้า (ที่อยู่จัดส่ง) -> สั่ง -> หน้าออเดอร์ (mood card ทุกสูตรจาก worker จริง)
+//   -> ชำระเงิน: โหมด promptpay = QR + แนบสลิป -> แอดมินปฏิเสธ/ยืนยัน -> ผสม -> เลขพัสดุ -> ลูกค้ากดได้รับของ · โหมด mock = ปุ่มจำลอง
+//   -> ออเดอร์ของฉัน -> ใส่ขวดเต็มสูตรเดิมลงตะกร้า -> สั่งซ้ำ
 // ต้องเปิดไว้ก่อน: Redis (scripts/redis-dev.ps1), API :7860, arq worker, `astro preview` :4321
+// โหมด promptpay ต้องรัน scripts/e2e_admin_fixture.py setup ก่อน (บัญชีแอดมินชั่วคราว) แล้ว teardown หลังจบ
 // รัน: . .\scripts\node22.ps1; node scripts/e2e_order.mjs   (พิมพ์ ORDER_IDS=... ตอนจบ ให้ scripts/e2e_cleanup_orders.py ลบข้อมูลทดสอบ)
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { checker, launch, sleep } from './cdp.mjs';
+
+// รูปสลิปปลอม: PNG 120x80 ที่ถอดรหัสได้จริง (เบราว์เซอร์ต้องย่อรูปได้)
+function fakeSlip() {
+  const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const x of buf) c = table[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const [w, h] = [120, 80];
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, y % 2 ? 0x6b : 0x8f)])));
+  const file = join(tmpdir(), `e2e-slip-${Date.now()}.png`);
+  writeFileSync(file, Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  return file;
+}
+async function attachSlip() {
+  const { root } = (await b.cdp('DOM.getDocument', {})).result;
+  const { nodeId } = (await b.cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-testid="slip-input"]' })).result;
+  await b.cdp('DOM.setFileInputFiles', { nodeId, files: [fakeSlip()] });
+}
+async function fillShipping() {
+  await b.type('input[aria-label="ชื่อ"]', 'ทดสอบ อีทูอี');
+  await b.type('input[aria-label="เบอร์โทร"]', '0800000000');
+  await b.type('textarea[aria-label="ที่อยู่จัดส่ง"]', '1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ');
+  await b.type('input[aria-label="รหัสไปรษณีย์"]', '10110');
+  await b.type('input[aria-label="LINE ID"]', 'e2e_test');
+}
 
 const WEB = process.env.E2E_WEB ?? 'http://localhost:4321';  // เว็บจริง: E2E_WEB=https://secret-perfume.pages.dev
 const SHOTS = new URL('../eval_results/cart_screens/', import.meta.url);
@@ -86,8 +123,9 @@ try {
   check(await b.waitFor(`document.querySelector('[data-testid="order-form"]')?.innerText.includes('3 ขวด') && document.querySelector('[data-testid="order-form"]').innerText.includes('1,870')`, 3000),
     'ยอดรวม 3 ขวด 1,870 บาท (290×2 + 1,290)');
   check(await b.js(`document.querySelector('[data-testid="order-form"] input[name="consent"]').checked === false`), 'checkbox ยินยอมไม่ได้ติ๊กไว้ล่วงหน้า (PDPA §20.5)');
-  await b.type('input[aria-label="ชื่อ"]', 'ทดสอบ อีทูอี');
-  await b.type('input[aria-label="ช่องทางติดต่อ"]', 'line: e2e_test');
+  await b.type('input[aria-label="เบอร์โทร"]', '12345');
+  check(await b.waitFor(`document.querySelector('[data-testid="order-form"]').innerText.includes('เบอร์โทรต้องเป็นตัวเลข')`, 3000), 'เบอร์ผิดรูปแบบ -> แจ้งทันที');
+  await fillShipping();
   check(await b.js(`document.querySelector('[data-testid="order-form"] button[type="submit"]').disabled`), 'ยังไม่ยินยอม -> กดสั่งไม่ได้');
   await b.click('[data-testid="order-form"] input[name="consent"]');
   check(await b.waitFor(`!document.querySelector('[data-testid="order-form"] button[type="submit"]').disabled`, 3000), 'ยินยอมแล้ว -> กดสั่งได้');
@@ -105,20 +143,90 @@ try {
   const gotMood = await b.waitFor(`document.querySelector('[data-testid="order"]')?.dataset.hasMood === 'yes'`, 70000);
   check(gotMood && Date.now() - t0 <= 60000, `mood card ครบ 2 สูตรภายใน ${Math.round((Date.now() - t0) / 1000)}s (≤ 60s)`);
 
-  // 6) จ่ายจำลอง
-  await b.click('[data-testid="pay-mock"]');
-  check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'ชำระแล้ว'`), 'จำลองการชำระเงิน -> ชำระแล้ว');
+  // 6) ชำระเงิน
+  const mode = await b.js(`document.querySelector('[data-testid="pay-mock"]') ? 'mock' : document.querySelector('[data-testid="payment"]') ? 'promptpay' : 'unknown'`);
+  let finalStatus = 'paid';
+  check(mode !== 'unknown', `โหมดชำระเงิน: ${mode}`);
+  if (mode === 'mock') {
+    await b.click('[data-testid="pay-mock"]');
+    check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'ชำระแล้ว'`), 'จำลองการชำระเงิน -> ชำระแล้ว');
+  } else {
+    check(await b.waitFor(`document.querySelector('[data-testid="promptpay-qr"]')?.complete && document.querySelector('[data-testid="promptpay-qr"]').naturalWidth > 100`, 10000),
+      'หน้าชำระเงินแสดงรูป QR พร้อมเพย์');
+    check(await b.js(`document.querySelector('[data-testid="payment"]').innerText.includes('1,870.00') && document.querySelector('[data-testid="payment"]').innerText.includes('xxx')`),
+      'แสดงยอด 1,870.00 บาท และเลขพร้อมเพย์แบบปิดบางส่วน');
+    check(await b.js(`!!document.querySelector('[data-testid="payment-notice"]')`), 'มีข้อความเล็กว่าร้านยังไม่เปิดขายจริง');
+    check(await b.js(`document.querySelector('[data-testid="slip-send"]').disabled`), 'ยังไม่แนบสลิป -> ส่งไม่ได้');
+    await b.shot(SHOTS, '4a-payment-desktop');
+    await attachSlip();
+    check(await b.waitFor(`!document.querySelector('[data-testid="slip-send"]').disabled`, 5000), 'แนบรูปแล้ว (ย่อในเบราว์เซอร์) -> กดส่งได้');
+    await b.click('[data-testid="slip-send"]');
+    check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'รอตรวจสลิป' && !!document.querySelector('[data-testid="slip-waiting"]')`),
+      'ส่งสลิปแล้ว -> รอตรวจสลิป');
+    const orderUrl = await b.js('location.href');
+
+    // แอดมิน: ปฏิเสธก่อน 1 ครั้ง -> ลูกค้าเห็นเหตุผลและแนบใหม่ -> ยืนยัน -> ผสม -> จัดส่ง
+    const S = JSON.parse(readFileSync(join(tmpdir(), 'secret-perfume-e2e-admin.json'), 'utf8'));
+    const oid = ids[0];
+    const card = `document.querySelector('[data-order="${oid}"]')`;
+    await go(`${WEB}/admin?id=${oid}`);
+    await b.js(`sessionStorage.clear(); true`);
+    await go(`${WEB}/admin?id=${oid}`);
+    await b.waitFor(`!!document.querySelector('[data-testid="admin-login"]')`);
+    await b.type('input[aria-label="อีเมล"]', S.admin.email);
+    await b.type('input[aria-label="รหัสผ่าน"]', S.admin.password);
+    await b.click('[data-testid="admin-login"] button[type="submit"]');
+    check(await b.waitFor(`${card}?.querySelector('[data-status]')?.dataset.status === 'slip_submitted'`), 'แอดมินเห็นออเดอร์รอตรวจสลิป');
+    check(await b.js(`${card}.querySelector('[data-testid="ship-to"]').innerText.includes('10110') && ${card}.innerText.includes('0800000000')`), 'แอดมินเห็นที่อยู่จัดส่งและเบอร์โทร');
+    check(await b.js(`!${card}.querySelector('[data-advance]')`), 'ออเดอร์พร้อมเพย์ไม่มีปุ่มข้ามไป "ชำระแล้ว"');
+    await b.js(`${card}.querySelector('[data-show-slip]').click(); true`);
+    check(await b.waitFor(`${card}.querySelector('[data-slip-img]')?.complete && ${card}.querySelector('[data-slip-img]').naturalWidth === 120`, 10000),
+      'เปิดดูรูปสลิปได้ (รูปที่ย่อแล้วจากเบราว์เซอร์ลูกค้า)');
+    await b.shot(SHOTS, '4b-admin-slip-desktop');
+    await b.js(`window.prompt = () => 'ยอดเงินไม่ตรงกับคำสั่งซื้อ'; ${card}.querySelector('[data-reject]').click(); true`);
+    check(await b.waitFor(`${card}?.querySelector('[data-status]')?.dataset.status === 'new'`), 'ปฏิเสธสลิป -> กลับเป็นรอชำระเงิน');
+
+    await go(orderUrl);
+    check(await b.waitFor(`document.querySelector('[data-testid="slip-rejected"]')?.innerText.includes('ยอดเงินไม่ตรง')`), 'ลูกค้าเห็นเหตุผลที่สลิปไม่ผ่าน');
+    await attachSlip();
+    await b.waitFor(`!document.querySelector('[data-testid="slip-send"]').disabled`, 5000);
+    await b.click('[data-testid="slip-send"]');
+    check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'รอตรวจสลิป'`), 'แนบสลิปใหม่ได้');
+
+    await go(`${WEB}/admin?id=${oid}`);
+    await b.waitFor(`!!${card}?.querySelector('[data-approve]')`);
+    await b.js(`window.confirm = () => true; ${card}.querySelector('[data-approve]').click(); true`);
+    check(await b.waitFor(`${card}?.querySelector('[data-status]')?.dataset.status === 'paid'`), 'ยืนยันการชำระ -> ชำระแล้ว');
+    await b.js(`${card}.querySelector('[data-advance]').click(); true`);
+    check(await b.waitFor(`${card}?.querySelector('[data-status]')?.dataset.status === 'mixing'`), 'เลื่อนเป็นกำลังผสม');
+    check(await b.waitFor(`!!${card}?.querySelector('[data-ship-form]')`), 'กำลังผสม -> มีช่องกรอกขนส่งและเลขพัสดุ');
+    await b.type(`[data-order="${oid}"] input[aria-label="เลขพัสดุ"]`, 'ef123456789th');
+    await b.js(`${card}.querySelector('[data-ship-form] button[type="submit"]').click(); true`);
+    check(await b.waitFor(`${card}?.querySelector('[data-status]')?.dataset.status === 'shipped' && ${card}.innerText.includes('EF123456789TH')`),
+      'บันทึกเลขพัสดุ -> จัดส่งแล้ว (แปลงเป็นตัวพิมพ์ใหญ่)');
+    await b.shot(SHOTS, '4c-admin-shipped-desktop');
+
+    await go(orderUrl);
+    check(await b.waitFor(`document.querySelector('[data-testid="tracking-no"]')?.innerText === 'EF123456789TH'`), 'ลูกค้าเห็นเลขพัสดุ');
+    check(await b.js(`document.querySelector('[data-testid="tracking-link"]')?.href.startsWith('https://track.thailandpost.co.th/') && document.querySelector('[data-testid="tracking-link"]').rel.includes('noopener')`),
+      'มีลิงก์ติดตามที่เว็บไปรษณีย์ไทย (เปิดแท็บใหม่แบบปลอดภัย)');
+    await b.js(`window.confirm = () => true; document.querySelector('[data-testid="received"]').click(); true`);
+    check(await b.waitFor(`document.querySelector('[data-testid="order-status"]')?.innerText === 'ได้รับแล้ว' && !!document.querySelector('[data-testid="delivered"]')`),
+      'ลูกค้ากด "ได้รับของแล้ว" -> ได้รับแล้ว');
+    finalStatus = 'delivered';
+  }
   await sleep(1500);
   await b.shot(SHOTS, '4-order-paid-desktop');
 
   // 7) ออเดอร์ของฉัน
   await go(`${WEB}/my-orders`);
-  check(await b.waitFor(`document.querySelector('[data-testid="my-order"]')?.dataset.status === 'paid'`), 'ออเดอร์ของฉันเห็นออเดอร์ล่าสุด สถานะชำระแล้ว');
+  check(await b.waitFor(`document.querySelector('[data-testid="my-order"]')?.dataset.status === '${finalStatus}'`), `ออเดอร์ของฉันเห็นออเดอร์ล่าสุด สถานะ ${finalStatus}`);
+  if (finalStatus === 'delivered') check(await b.js(`document.querySelector('[data-testid="my-order-tracking"]')?.innerText.includes('EF123456789TH')`), 'ออเดอร์ของฉันแสดงเลขพัสดุ');
   check(await b.js(`document.querySelector('[data-testid="my-order"]').innerText.includes('3 ขวด')`), 'ออเดอร์ของฉันแสดง 3 ขวด');
   await b.shot(SHOTS, '5-my-orders-desktop');
 
   // 8) ใส่ขวดเต็มสูตรเดิม (สูตรไซส์ทดลอง) ลงตะกร้า แล้วสั่ง -> mood card เดิมขึ้นทันที
-  await b.click('[data-testid="my-order"] a');
+  await b.click('[data-testid="my-order"] a[href^="/order"]');
   check(await b.waitFor(`!!document.querySelector('[data-testid="reorder-full"]')`), 'สูตรไซส์ทดลองมีปุ่มใส่ขวดเต็มลงตะกร้า');
   check(await b.js(`document.querySelectorAll('[data-testid="reorder-full"]').length === 1`), 'สูตรที่เป็นขวดเต็มอยู่แล้วไม่มีปุ่มนี้');
   const firstId = ids[0];
@@ -126,8 +234,7 @@ try {
   check(await b.waitFor(`document.querySelector('[data-testid="cart-count"]')?.innerText === '1'`, 3000), 'ใส่ขวดเต็มสูตรเดิมแล้ว ตะกร้า = 1');
   await go(`${WEB}/cart`);
   check(await b.waitFor(`document.querySelector('[data-testid="cart-item"]')?.innerText.includes('สูตรเดิม')`), 'ตะกร้าติดป้ายสูตรเดิม');
-  await b.type('input[aria-label="ชื่อ"]', 'ทดสอบ อีทูอี');
-  await b.type('input[aria-label="ช่องทางติดต่อ"]', 'line: e2e_test');
+  await fillShipping();
   await b.click('[data-testid="order-form"] input[name="consent"]');
   await b.waitFor(`!document.querySelector('[data-testid="order-form"] button[type="submit"]').disabled`, 3000);
   await b.click('[data-testid="order-form"] button[type="submit"]');

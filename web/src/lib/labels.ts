@@ -53,3 +53,9 @@ export const TIER_STEP_TH: Record<string, { title: string; story: string }> = {
 };
 
 export const familyTh =(family: string) => family.split('/').map((f) => FAMILY_TH[f] ?? f).join(' · ');
+
+// สถานะออเดอร์ (ลูกค้าเห็น) — ลำดับ = ขั้นในแถบความคืบหน้า
+export const ORDER_STATUS_TH = {
+  new: 'รอชำระเงิน', slip_submitted: 'รอตรวจสลิป', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว', delivered: 'ได้รับแล้ว',
+} as const;
+export const ORDER_STEPS = Object.keys(ORDER_STATUS_TH) as (keyof typeof ORDER_STATUS_TH)[];

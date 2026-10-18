@@ -17,7 +17,7 @@ created: list[str] = []
 
 
 def order(selection=GOOD, **over):
-    body = {"selection": selection, "size": "trial", "customer_name": "ทดสอบ ระบบ", "contact": "0812345678", "consent": True, **over}
+    body = {"selection": selection, "size": "trial", "customer_name": "ทดสอบ ระบบ", "phone": "0812345678", "ship_address": "99/1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ", "ship_postcode": "10110", "consent": True, **over}
     r = client.post("/api/orders", json=body)
     if r.status_code == 201:
         created.append(r.json()["order_id"])
@@ -99,7 +99,7 @@ def test_pay_mock_is_idempotent_and_needs_token():
 def test_reorder_full_bottle_reuses_same_blend():
     body = order().json()
     r = client.post("/api/orders", json={"reorder": {"order_id": body["order_id"], "token": body["token"]}, "size": "full",
-                                         "customer_name": "ทดสอบ", "contact": "line: test", "consent": True})
+                                         "customer_name": "ทดสอบ", "phone": "0812345678", "ship_address": "99/1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ", "ship_postcode": "10110", "consent": True})
     assert r.status_code == 201
     created.append(r.json()["order_id"])
     new = client.get(f"/api/orders/{r.json()['order_id']}", params={"t": r.json()["token"]}).json()
@@ -108,7 +108,7 @@ def test_reorder_full_bottle_reuses_same_blend():
         ids = [x["blend_id"] for x in c.execute("SELECT blend_id FROM orders WHERE id = ANY(%s)", ([body["order_id"], new["id"]],))]
     assert len(set(ids)) == 1  # สูตรเดิม
     bad = client.post("/api/orders", json={"reorder": {"order_id": body["order_id"], "token": "nope" * 5}, "size": "full",
-                                           "customer_name": "x", "contact": "line: x", "consent": True})
+                                           "customer_name": "x", "phone": "0812345678", "ship_address": "99/1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ", "ship_postcode": "10110", "consent": True})
     assert bad.status_code == 404
 
 
@@ -117,7 +117,7 @@ OTHER = {"top": ["lime"], "heart": ["rose"], "base": ["vanilla"]}
 
 
 def cart(items, **over):
-    body = {"items": items, "customer_name": "ทดสอบ ตะกร้า", "contact": "0812345678", "consent": True, **over}
+    body = {"items": items, "customer_name": "ทดสอบ ตะกร้า", "phone": "0812345678", "ship_address": "99/1 ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพฯ", "ship_postcode": "10110", "consent": True, **over}
     r = client.post("/api/orders", json=body)
     if r.status_code == 201:
         created.append(r.json()["order_id"])

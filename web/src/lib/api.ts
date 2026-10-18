@@ -80,14 +80,19 @@ export interface PlacedOrder {
   payment_mode: string;
 }
 
+export type OrderStatus = 'new' | 'slip_submitted' | 'paid' | 'mixing' | 'shipped' | 'delivered';
+
 export interface OrderView {
   id: string;
-  status: 'new' | 'paid' | 'mixing' | 'shipped';
+  status: OrderStatus;
   payment_mode: string;
   size_ml: number;
   amount_thb: number;
   created_at: string;
   paid_at: string | null;
+  slip_reject_reason: string | null;
+  shipping: { carrier: string | null; carrier_name: string | null; tracking_no: string | null; tracking_url: string | null;
+    shipped_at: string | null; delivered_at: string | null; postcode: string | null };
   customer_name: string;
   contact_hint: string;
   blend: {
@@ -136,7 +141,10 @@ export interface CartItemInput {
 
 export interface OrderInput {
   customer_name: string;
-  contact: string;
+  phone: string;
+  ship_address: string;
+  ship_postcode: string;
+  line_id?: string;
   consent: boolean;
   items: CartItemInput[];
 }
@@ -150,8 +158,19 @@ export async function getOrder(id: string, token: string): Promise<OrderView | n
   return (await res.json()) as OrderView;
 }
 
-export const payMock = (id: string, token: string) =>
-  sendJson<OrderView>(`/api/orders/${encodeURIComponent(id)}/pay-mock?t=${encodeURIComponent(token)}`);
+const orderPath = (id: string, token: string, action: string) =>
+  `/api/orders/${encodeURIComponent(id)}/${action}?t=${encodeURIComponent(token)}`;
+export const payMock = (id: string, token: string) => sendJson<OrderView>(orderPath(id, token, 'pay-mock'));
+
+// ---- ชำระเงินพร้อมเพย์ + สลิป / ลูกค้ากดได้รับของ ----
+export interface PaymentInfo { amount_thb: number; promptpay_hint: string; qr_svg: string; notice_th: string | null }
+export async function getPayment(id: string, token: string): Promise<PaymentInfo | null> {
+  const res = await fetch(`${API_BASE}${orderPath(id, token, 'payment')}`);
+  return res.ok ? ((await res.json()) as PaymentInfo) : null;
+}
+export const uploadSlip = (id: string, token: string, image_b64: string) =>
+  sendJson<OrderView>(orderPath(id, token, 'slip'), { image_b64 });
+export const markReceived = (id: string, token: string) => sendJson<OrderView>(orderPath(id, token, 'received'));
 
 export interface BlendWarning {
   code: 'clash' | 'max_pct_capped' | 'safety_unverified' | string;
@@ -217,7 +236,7 @@ export async function sendChat(sessionId: string, messages: ChatMessage[], curre
 export interface PrivacyNotice {
   version: string;
   retention_days: { order_contact: number; chat: number; blend: number; handoff_contact_after_close: number;
-    privacy_contact_after_resolve: number; contact_max: number };
+    privacy_contact_after_resolve: number; contact_max: number; slip_after_review: number };
   handoff_sla: string;
   privacy_response_days: number;
   adverse_reaction_th: string;
@@ -253,7 +272,16 @@ export interface AdminIngredient extends Omit<Ingredient, 'tone_label' | 'pairs'
 
 export interface AdminOrder {
   id: string;
-  status: OrderView['status'];
+  status: OrderStatus;
+  line_id: string | null;
+  ship_address: string | null;
+  ship_postcode: string | null;
+  slip_reject_reason: string | null;
+  carrier: string | null;
+  tracking_no: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  slip: { id: number; status: 'pending' | 'approved' | 'rejected'; created_at: string; reused: boolean } | null;
   size_ml: number;
   amount_thb: number;
   payment_mode: string;

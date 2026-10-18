@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     RETENTION_DAYS_ORDER: int = 90
     HANDOFF_SLA_TEXT: str = "ภายใน 24 ชั่วโมง"
     PAYMENT_MODE: str = "mock"  # mock | promptpay
+    PROMPTPAY_ID: str = ""  # เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก ที่ผูกพร้อมเพย์ (ตั้งใน env ของแพลตฟอร์ม)
+    # ข้อความเล็กที่หน้าชำระเงิน — ว่าง = ไม่แสดง (ตอนเปิดขายจริง) · ผู้ใช้ตัดสิน 2026-10-18
+    PAYMENT_NOTICE_TH: str = "ร้านยังไม่เปิดขายจริง กรุณาอย่าโอนเงิน — แนบรูปใดก็ได้เพื่อทดลองระบบ"
     ALLOWED_ORIGIN: str = "http://localhost:4321"
     # worker อยู่ใน process เดียวกับ API ประหยัด RAM — ไม่ตั้ง = เปิดเองเมื่อ ENV=prod (ไม่ต้องพึ่งการ sync ของ Blueprint)
     WORKER_IN_API: bool | None = None
@@ -76,6 +79,14 @@ class Settings(BaseSettings):
         if not self.REDIS_URL.startswith("rediss://"):
             # Upstash แสดง `redis-cli --tls -u redis://...` — ตัด --tls ทิ้งแล้วได้ redis:// = ต่อแบบไม่เข้ารหัส ถูกตัดสาย (เจอ 2026-10-17)
             p.append("REDIS_URL ต้องขึ้นต้นด้วย rediss:// (s สองตัว = เข้ารหัส) ไม่ใช่ redis:// หรือ https://")
+        if self.PAYMENT_MODE not in ("mock", "promptpay"):
+            p.append("PAYMENT_MODE ต้องเป็น mock หรือ promptpay")
+        if self.PAYMENT_MODE == "promptpay":
+            from app.payment import promptpay_target
+            try:
+                promptpay_target(self.PROMPTPAY_ID)
+            except ValueError:
+                p.append("PROMPTPAY_ID ต้องเป็นเบอร์มือถือ 10 หลักหรือเลข 13 หลัก")
         for k in ("DATABASE_URL", "GEMINI_API_KEY", "LLM_MODEL_PRIMARY", "EMBEDDING_MODEL"):
             if not getattr(self, k).strip():
                 p.append(f"{k} ว่าง")

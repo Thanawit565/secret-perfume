@@ -205,6 +205,16 @@ async def notify_privacy(ctx: dict, request_id: str) -> str:
     return await _notify_once(ctx, "privacy_requests", request_id, privacy_message)
 
 
+def slip_message(row: dict) -> str:
+    """มีแค่เลขออเดอร์และลิงก์ — ไม่ส่งรูปสลิป/ชื่อ/ที่อยู่เข้า Telegram"""
+    origin = get_settings().ALLOWED_ORIGIN.rstrip("/")
+    return f"สลิปรอตรวจ ออเดอร์ #{str(row['order_id'])[:8]}\n{origin}/admin?id={row['order_id']}"
+
+
+async def notify_slip(ctx: dict, slip_id: int) -> str:
+    return await _notify_once(ctx, "payment_slips", slip_id, slip_message)
+
+
 async def purge_expired_data(ctx: dict) -> str:
     """cron ทุกวัน 03:00 เวลาไทย (§10, §20.2)"""
     from app.privacy.retention import purge_expired

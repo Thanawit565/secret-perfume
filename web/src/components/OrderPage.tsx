@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { getBlendConfig, getOrder, payMock, type BlendConfig, type OrderItemView, type OrderView } from '../lib/api';
+import { getBlendConfig, getOrder, markReceived, payMock, type BlendConfig, type OrderItemView, type OrderView } from '../lib/api';
 import { addToCart, saveOrder } from '../lib/cart';
-import { TIER_TH } from '../lib/labels';
+import { ORDER_STATUS_TH as STATUS_TH, ORDER_STEPS, TIER_TH } from '../lib/labels';
 import Bottle from './Bottle';
+import PaymentPanel from './PaymentPanel';
 
 // หน้าออเดอร์ของลูกค้า (/order?id=&t=) — เปิดได้ด้วย token เท่านั้น (§21.4)
 // mood card เขียนโดย job ใน queue หลังสั่ง (1 ใบต่อสูตร) -> หน้านี้ถามซ้ำจนกว่าจะได้ครบ (ไม่เกิน ~2 นาที)
 
-const STATUS_TH = { new: 'รอชำระเงิน', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
-const STATUS_STEP = { new: 0, paid: 1, mixing: 2, shipped: 3 } as const;
 const TONE_TH = { cool: 'โทนเย็น', neutral: 'โทนกลาง', warm: 'โทนอุ่น' } as const;
 const TIER_COLOR = { top: '#f2c94c', heart: '#e8a0b8', base: '#a0714f' } as const;
 
@@ -20,6 +19,8 @@ export default function OrderPage() {
   const [config, setConfig] = useState<BlendConfig | null>(null);
   const [paying, setPaying] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedTrack, setCopiedTrack] = useState(false);
+  const [receiving, setReceiving] = useState(false);
   const [carted, setCarted] = useState<Record<number, string>>({});
 
   useEffect(() => {
@@ -59,6 +60,19 @@ export default function OrderPage() {
     setPaying(false);
   }
 
+  async function received() {
+    if (!cred || !confirm('ได้รับพัสดุเรียบร้อยแล้วใช่ไหม?')) return;
+    setReceiving(true);
+    const r = await markReceived(cred.id, cred.t).catch(() => null);
+    if (r?.ok) setState({ kind: 'ok', order: r.data });
+    setReceiving(false);
+  }
+
+  async function copyTracking(no: string) {
+    await navigator.clipboard.writeText(no).catch(() => {});
+    setCopiedTrack(true);
+  }
+
   async function copy() {
     await navigator.clipboard.writeText(location.href).catch(() => {});
     setCopied(true);
@@ -90,13 +104,15 @@ export default function OrderPage() {
         ))}
       </div>
 
-      <aside className="h-fit space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm shadow-sm lg:sticky lg:top-4">
+      {/* มือถือ: ยังไม่ชำระ/ส่งของแล้ว -> แสดงกล่องนี้ (QR, เลขพัสดุ) ก่อนการ์ดน้ำหอม */}
+      <aside className={'h-fit space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm shadow-sm lg:sticky lg:top-4 '
+        + (o.status === 'new' || o.status === 'shipped' ? 'order-first lg:order-none' : '')}>
         <div>
           <p className="text-xs text-stone-500">ออเดอร์ #{o.id.slice(0, 8)}</p>
           <p className="mt-1 text-lg font-semibold" data-testid="order-status">{STATUS_TH[o.status]}</p>
           <ol className="mt-2 flex gap-1">
-            {(Object.keys(STATUS_TH) as (keyof typeof STATUS_TH)[]).map((s) => (
-              <li key={s} className={'h-1.5 flex-1 rounded-full transition-colors duration-500 ' + (STATUS_STEP[s] <= STATUS_STEP[o.status] ? 'bg-herb-600' : 'bg-stone-200')} />
+            {ORDER_STEPS.map((s, step) => (
+              <li key={s} title={STATUS_TH[s]} className={'h-1.5 flex-1 rounded-full transition-colors duration-500 ' + (step <= ORDER_STEPS.indexOf(o.status) ? 'bg-herb-600' : 'bg-stone-200')} />
             ))}
           </ol>
           <ul className="mt-3 space-y-1 text-stone-600">
@@ -110,16 +126,44 @@ export default function OrderPage() {
           <p className="mt-2 flex justify-between border-t border-stone-200 pt-2 font-semibold">
             <span>รวม {o.bottles} ขวด</span><span className="tabular-nums">{o.amount_thb.toLocaleString('th-TH')} บาท</span>
           </p>
-          <p className="text-xs text-stone-500">ราคาตัวอย่าง · ติดต่อ: {o.customer_name} · {o.contact_hint}</p>
+          <p className="text-xs text-stone-500">ผู้รับ: {o.customer_name} · {o.contact_hint}{o.shipping.postcode ? ` · ${o.shipping.postcode}` : ''}</p>
         </div>
 
         {o.status === 'new' && o.payment_mode === 'mock' && (
           <button type="button" onClick={pay} disabled={paying} data-testid="pay-mock"
             className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md hover:bg-herb-900 disabled:bg-stone-300">
-            {paying ? 'กำลังจำลอง…' : 'จำลองการชำระเงิน (ไม่มีการเก็บเงินจริง)'}
+            {paying ? 'กำลังจำลอง…' : 'จำลองการชำระเงิน (โหมดทดสอบ)'}
           </button>
         )}
-        {o.status !== 'new' && <p className="anim-fade-up rounded-xl bg-herb-50 p-3 text-herb-900">ขอบคุณที่สั่ง! ทีมงานจะติดต่อกลับตามช่องทางที่ให้ไว้</p>}
+        {o.status === 'new' && o.payment_mode === 'promptpay' && cred && (
+          <PaymentPanel order={o} cred={cred} onUpdated={(order) => setState({ kind: 'ok', order })} />
+        )}
+        {o.status === 'slip_submitted' && (
+          <p className="anim-fade-up rounded-xl bg-amber-50 p-3 text-amber-900" data-testid="slip-waiting">ได้รับสลิปแล้ว ทีมงานกำลังตรวจการชำระเงิน — กลับมาดูสถานะที่หน้านี้หรือ "ออเดอร์ของฉัน" ได้เลย</p>
+        )}
+        {(o.status === 'paid' || o.status === 'mixing') && (
+          <p className="anim-fade-up rounded-xl bg-herb-50 p-3 text-herb-900">ชำระเงินเรียบร้อย ขอบคุณที่สั่ง! เราจะแจ้งเลขพัสดุที่หน้านี้เมื่อจัดส่ง</p>
+        )}
+        {o.shipping.tracking_no && (
+          <section className="space-y-2 rounded-xl border border-herb-200 bg-herb-50 p-3 text-herb-900" data-testid="tracking">
+            <p className="font-medium">จัดส่งแล้วทาง {o.shipping.carrier_name}</p>
+            <p className="flex flex-wrap items-center gap-2">
+              เลขพัสดุ <span className="font-mono text-base" data-testid="tracking-no">{o.shipping.tracking_no}</span>
+              <button type="button" onClick={() => copyTracking(o.shipping.tracking_no!)} className="rounded-full border border-herb-600 px-2.5 py-0.5 text-xs">
+                {copiedTrack ? 'คัดลอกแล้ว' : 'คัดลอก'}</button>
+            </p>
+            {o.shipping.tracking_url && (
+              <a href={o.shipping.tracking_url} target="_blank" rel="noopener noreferrer" className="inline-block underline" data-testid="tracking-link">
+                ติดตามสถานะพัสดุที่เว็บ{o.shipping.carrier_name} ↗</a>
+            )}
+            {o.status === 'shipped' && (
+              <button type="button" onClick={received} disabled={receiving} data-testid="received"
+                className="w-full rounded-full bg-herb-800 px-4 py-2.5 font-medium text-white hover:bg-herb-900 disabled:bg-stone-300">
+                {receiving ? 'กำลังบันทึก…' : 'ได้รับของแล้ว'}</button>
+            )}
+            {o.status === 'delivered' && <p data-testid="delivered">ได้รับของแล้ว ขอบคุณที่ใช้บริการ</p>}
+          </section>
+        )}
 
         <div className="flex flex-wrap gap-3 border-t border-stone-200 pt-4">
           <a href="/my-orders" className="text-herb-800 underline">ออเดอร์ของฉัน</a>

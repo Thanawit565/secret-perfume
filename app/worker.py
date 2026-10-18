@@ -11,8 +11,8 @@ from arq.connections import RedisSettings
 
 from app.config import get_settings
 from app.db import connect
-from app.jobs import (MAX_TRIES, embed_ingredient, notify_admin, notify_handoff, notify_privacy, purge_expired_data,
-                      write_mood_card)
+from app.jobs import (MAX_TRIES, embed_ingredient, notify_admin, notify_handoff, notify_privacy, notify_slip,
+                      purge_expired_data, write_mood_card)
 
 settings = get_settings()
 THAI_TZ = timezone(timedelta(hours=7), "Asia/Bangkok")  # ไทยไม่มี DST — ไม่ต้องพึ่งฐานข้อมูล tz (Windows ไม่มี)
@@ -38,6 +38,8 @@ async def requeue_pending(ctx: dict) -> None:
             "SELECT id FROM handoff_requests WHERE notified_at IS NULL AND created_at > now() - interval '7 days'")]
         privacy = [r["id"] for r in conn.execute(
             "SELECT id FROM privacy_requests WHERE notified_at IS NULL AND created_at > now() - interval '7 days'")]
+        slips = [r["id"] for r in conn.execute(
+            "SELECT id FROM payment_slips WHERE notified_at IS NULL AND created_at > now() - interval '7 days'")]
     if purge_due:
         await ctx["redis"].enqueue_job("purge_expired_data", _job_id=f"purge-catchup:{datetime.now(THAI_TZ):%Y%m%d}")
     for i in unembedded:
@@ -50,10 +52,12 @@ async def requeue_pending(ctx: dict) -> None:
         await ctx["redis"].enqueue_job("notify_handoff", str(h), _job_id=f"handoff:{h}")
     for p in privacy:
         await ctx["redis"].enqueue_job("notify_privacy", str(p), _job_id=f"privacy:{p}")
+    for s in slips:
+        await ctx["redis"].enqueue_job("notify_slip", s, _job_id=f"slip:{s}")
 
 
 class WorkerSettings:
-    functions = [write_mood_card, notify_admin, embed_ingredient, notify_handoff, notify_privacy, purge_expired_data]
+    functions = [write_mood_card, notify_admin, embed_ingredient, notify_handoff, notify_privacy, notify_slip, purge_expired_data]
     cron_jobs = [cron(purge_expired_data, hour=3, minute=0)]
     timezone = THAI_TZ
     on_startup = requeue_pending

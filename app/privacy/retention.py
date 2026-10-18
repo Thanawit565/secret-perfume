@@ -12,6 +12,7 @@ from app.config import get_settings
 HANDOFF_CONTACT_DAYS = 30   # §22.5: ลบช่องทางติดต่อหลังปิดเคส 30 วัน
 PRIVACY_CONTACT_DAYS = 30   # ตัดสิน 2026-10-17 (PRD ไม่ได้กำหนด) — เก็บประเภท/สถานะไว้เป็นหลักฐาน
 BLEND_DAYS = 365            # §20.2: สูตร (ไม่ผูกตัวตน) 1 ปี
+SLIP_DAYS = 30              # §20.2: สลิป 30 วันหลังตรวจ (ยังไม่ตรวจ: นับจากวันที่ส่ง)
 MAX_CONTACT_DAYS = 90       # เพดานสำรอง: ช่องทางติดต่อใน handoff/คำขอ PDPA ที่ค้างสถานะ ไม่เก็บเกินนี้ (รีวิว 2026-10-17)
 
 
@@ -40,6 +41,8 @@ def purge_expired(conn: psycopg.Connection) -> dict[str, int]:
         "UPDATE privacy_requests SET contact = NULL, detail = NULL WHERE (contact IS NOT NULL OR detail IS NOT NULL) AND ("
         "(status IN ('resolved', 'rejected') AND resolved_at < now() - make_interval(days => %s)) "
         "OR created_at < now() - make_interval(days => %s))", (PRIVACY_CONTACT_DAYS, MAX_CONTACT_DAYS)).rowcount
+    counts["payment_slips"] = conn.execute(
+        "DELETE FROM payment_slips WHERE coalesce(reviewed_at, created_at) < now() - make_interval(days => %s)", (SLIP_DAYS,)).rowcount
     conn.execute("INSERT INTO audit_log (actor_id, action, target) VALUES (NULL, 'data.purge', %s)", (json.dumps(counts),))
     return counts
 
@@ -56,7 +59,9 @@ _NORM_SQL = "regexp_replace(regexp_replace(lower(trim({col})), '[\\s\\-]', '', '
 
 def find_subject(conn: psycopg.Connection, contact: str) -> dict:
     key = normalize_contact(contact)
-    orders = [str(r["id"]) for r in conn.execute(f"SELECT id FROM orders WHERE {_NORM_SQL.format(col='contact')} = %s", (key,))]
+    # เบอร์โทร (contact) หรือ LINE ของออเดอร์ — ผู้ขอให้ช่องทางไหนมาก็หาเจอ
+    orders = [str(r["id"]) for r in conn.execute(
+        f"SELECT id FROM orders WHERE {_NORM_SQL.format(col='contact')} = %s OR {_NORM_SQL.format(col='line_id')} = %s", (key, key))]
     handoffs = conn.execute(
         f"SELECT id, session_id FROM handoff_requests WHERE contact IS NOT NULL AND {_NORM_SQL.format(col='contact')} = %s", (key,)).fetchall()
     sessions = [r["session_id"] for r in handoffs]

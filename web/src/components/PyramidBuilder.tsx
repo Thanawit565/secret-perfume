@@ -351,7 +351,6 @@ function AddToCart({ price, sizeMl, blocked, added, onAdd, onNew }: {
         className="w-full rounded-full bg-herb-800 px-4 py-3 font-medium text-white shadow-md transition hover:-translate-y-0.5 hover:bg-herb-900 disabled:translate-y-0 disabled:bg-stone-300 disabled:shadow-none">
         ใส่ตะกร้า · {sizeMl} ml · {price.toLocaleString('th-TH')} บาท
       </button>
-      <p className="mt-1 text-center text-xs text-amber-800">ราคาตัวอย่าง ไม่มีการเก็บเงินจริง</p>
     </div>
   );
 }

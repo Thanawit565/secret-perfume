@@ -7,6 +7,7 @@
 import hashlib
 import hmac
 import secrets
+from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from app.config import get_settings
 from app.engine.config import DEFAULT
 from app.engine.repo import load_for
 from app.engine.rules import evaluate
+from app.payment import CARRIERS, tracking_url
 
 
 def new_token() -> tuple[str, str]:
@@ -26,6 +28,13 @@ def new_token() -> tuple[str, str]:
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Shipping:
+    address: str
+    postcode: str
+    line_id: str | None = None
 
 
 MAX_ITEMS = 5  # ตะกร้า: ไม่เกิน 5 สูตรต่อออเดอร์ (qty ต่อสูตร 1–5 ตาม CHECK ในฐานข้อมูล)
@@ -74,13 +83,16 @@ def create_blend(conn: psycopg.Connection, selection: dict[str, list[str]]) -> t
     return row["id"], result
 
 
-def create_order(conn: psycopg.Connection, blend_id: UUID, size: str, name: str, contact: str) -> tuple[UUID, str]:
+def create_order(conn: psycopg.Connection, blend_id: UUID, size: str, name: str, contact: str,
+                 ship: Shipping | None = None) -> tuple[UUID, str]:
     """ออเดอร์ 1 ขวด (ทางเดิม)"""
-    return create_cart_order(conn, [(blend_id, size, 1)], name, contact)
+    return create_cart_order(conn, [(blend_id, size, 1)], name, contact, ship)
 
 
-def create_cart_order(conn: psycopg.Connection, items: list[tuple[UUID, str, int]], name: str, contact: str) -> tuple[UUID, str]:
-    """items = [(blend_id, size, qty)] — ราคามาจาก config ฝั่ง server เท่านั้น · consent 1 ครั้งต่อออเดอร์"""
+def create_cart_order(conn: psycopg.Connection, items: list[tuple[UUID, str, int]], name: str, contact: str,
+                      ship: Shipping | None = None) -> tuple[UUID, str]:
+    """items = [(blend_id, size, qty)] — ราคามาจาก config ฝั่ง server เท่านั้น · consent 1 ครั้งต่อออเดอร์
+    contact = เบอร์โทร (ออเดอร์ที่มีที่อยู่จัดส่ง)"""
     if not 1 <= len(items) <= MAX_ITEMS:
         raise ValueError(f"items must be 1..{MAX_ITEMS}")
     s = get_settings()
@@ -88,10 +100,13 @@ def create_cart_order(conn: psycopg.Connection, items: list[tuple[UUID, str, int
     first_blend, first_size, _ = items[0]
     total = sum(DEFAULT.price_thb[size] * qty for _, size, qty in items)
     order = conn.execute(
-        """INSERT INTO orders (blend_id, size_ml, customer_name, contact, amount_thb, payment_mode, access_token_hash, delete_after)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+        """INSERT INTO orders (blend_id, size_ml, customer_name, contact, amount_thb, payment_mode, access_token_hash, delete_after,
+                              ship_address, ship_postcode, line_id)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
         (first_blend, DEFAULT.sizes_ml[first_size], name.strip(), contact.strip(), total, s.PAYMENT_MODE,
-         token_hash, date.today() + timedelta(days=s.RETENTION_DAYS_ORDER)),
+         token_hash, date.today() + timedelta(days=s.RETENTION_DAYS_ORDER),
+         ship.address.strip() if ship else None, ship.postcode if ship else None,
+         (ship.line_id or "").strip() or None if ship else None),
     ).fetchone()
     for pos, (blend_id, size, qty) in enumerate(items):
         conn.execute(
@@ -116,6 +131,11 @@ def public_order(row: dict) -> dict:
         "amount_thb": float(row["amount_thb"]),
         "created_at": row["created_at"].isoformat(),
         "paid_at": row["paid_at"].isoformat() if row["paid_at"] else None,
+        "slip_reject_reason": row.get("slip_reject_reason"),
+        "shipping": {"carrier": row.get("carrier"), "carrier_name": CARRIERS.get(row.get("carrier") or "", (None,))[0],
+                     "tracking_no": row.get("tracking_no"), "tracking_url": tracking_url(row.get("carrier"), row.get("tracking_no")),
+                     "shipped_at": _iso(row.get("shipped_at")), "delivered_at": _iso(row.get("delivered_at")),
+                     "postcode": row.get("ship_postcode")},
         "customer_name": row["customer_name"],
         "contact_hint": (contact[:2] + "•••" + contact[-2:]) if len(contact) > 6 else "•••",
         "blend": {"selection": row["selection"], "ratios": row["ratios"], "metrics": row["metrics"]},
@@ -125,6 +145,10 @@ def public_order(row: dict) -> dict:
                   for i in row.get("items") or []],
         "bottles": sum(i["qty"] for i in row.get("items") or []) or 1,
     }
+
+
+def _iso(v) -> str | None:
+    return v.isoformat() if v else None
 
 
 def _mood(r: dict) -> dict | None:
