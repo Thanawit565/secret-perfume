@@ -180,3 +180,17 @@ def test_slips_purged_after_30_days_and_subject_found_by_line(promptpay, orders)
         assert purge_expired(c)["payment_slips"] >= 1
     with connect() as c:
         assert c.execute("SELECT count(*) AS n FROM payment_slips WHERE order_id = %s", (oid,)).fetchone()["n"] == 0
+
+
+@pytestmark_db
+def test_admin_who_reviewed_slip_can_be_deleted(promptpay, orders):
+    """เจอจาก e2e 2026-10-18: FK reviewed_by กันการลบบัญชีแอดมิน -> ต้องว่างลงแทน"""
+    oid, t = place(orders)
+    client.post(f"/api/orders/{oid}/slip", params={"t": t}, json={"image_b64": B64})
+    with connect() as c:
+        uid = c.execute("INSERT INTO admin_users (email, password_hash, role) VALUES (%s, 'x', 'admin') RETURNING id",
+                        (f"pay-reviewer-{RUN}@test.invalid",)).fetchone()["id"]
+        c.execute("UPDATE payment_slips SET reviewed_by = %s WHERE order_id = %s", (uid, oid))
+    delete_admins([uid])
+    with connect() as c:
+        assert c.execute("SELECT reviewed_by FROM payment_slips WHERE order_id = %s", (oid,)).fetchone()["reviewed_by"] is None
