@@ -42,13 +42,14 @@ def make_order(contact="0812345678", days_until_delete=90):
     return str(order_id), str(blend_id)
 
 
-def cleanup(order_ids=(), blend_ids=(), sessions=(), privacy_ids=()):
+def cleanup(order_ids=(), blend_ids=(), sessions=(), privacy_ids=(), handoff_ids=()):
     with connect() as c:
         c.execute("DELETE FROM consents WHERE subject_ref = ANY(%s)", (list(order_ids),))
         c.execute("DELETE FROM orders WHERE id = ANY(%s::uuid[])", (list(order_ids),))
         c.execute("DELETE FROM blends WHERE id = ANY(%s::uuid[])", (list(blend_ids),))
-        hs = [str(r["id"]) for r in c.execute("DELETE FROM handoff_requests WHERE session_id = ANY(%s::uuid[]) RETURNING id",
-                                                (list(sessions),))]  # ก่อน consents (FK)
+        hs = [str(r["id"]) for r in c.execute("DELETE FROM handoff_requests WHERE session_id = ANY(%s::uuid[]) "
+                                                "OR id = ANY(%s::uuid[]) RETURNING id",
+                                                (list(sessions), list(handoff_ids)))]  # ก่อน consents (FK)
         c.execute("DELETE FROM consents WHERE subject_ref = ANY(%s)", (hs,))
         c.execute("DELETE FROM chat_logs WHERE session_id = ANY(%s::uuid[])", (list(sessions),))
         c.execute("DELETE FROM privacy_requests WHERE id = ANY(%s::uuid[])", (list(privacy_ids),))
@@ -130,7 +131,7 @@ def test_handoff_and_privacy_notifications_have_no_pii(monkeypatch):
 
     monkeypatch.setattr(jobs.telegram, "send", fake_send)
     h = client.post("/api/handoff", json={"session_id": str(s), "reason": "adverse_reaction", "contact": "0899999999", "consent": True}).json()
-    p = client.post("/api/privacy/requests", json={"type": "delete", "contact": "0877777777", "detail": "ลบข้อมูลของสมชาย"}).json()
+    p = client.post("/api/contact", json={"topic": "privacy", "privacy_type": "delete", "contact": "0877777777", "message": "ลบข้อมูลของสมชาย"}).json()
     try:
         assert asyncio.run(jobs.notify_handoff({"job_try": 1}, h["id"])) == "sent"
         assert asyncio.run(jobs.notify_handoff({"job_try": 1}, h["id"])).startswith("skip")  # idempotent
@@ -144,7 +145,7 @@ def test_handoff_and_privacy_notifications_have_no_pii(monkeypatch):
 
 # ---------------- สิทธิ์เจ้าของข้อมูล ----------------
 def test_privacy_detail_is_masked_on_intake():
-    p = client.post("/api/privacy/requests", json={"type": "access", "contact": "line: z", "detail": "ผมชื่อ x โทร 081.234.5678 อีเมล a@b.co"}).json()
+    p = client.post("/api/contact", json={"topic": "privacy", "privacy_type": "access", "contact": "line: z", "message": "ผมชื่อ x โทร 081.234.5678 อีเมล a@b.co"}).json()
     try:
         with connect() as c:
             d = c.execute("SELECT detail FROM privacy_requests WHERE id = %s", (p["id"],)).fetchone()["detail"]
@@ -184,8 +185,8 @@ def test_privacy_delete_cascades_everything(tokens):
     with connect() as c:
         c.execute("INSERT INTO chat_logs (session_id, role, content_masked) VALUES (%s,'user','ขอคุยกับคน')", (s,))
     client.post("/api/handoff", json={"session_id": str(s), "reason": "complaint", "contact": "+66815550000", "consent": True})
-    req = client.post("/api/privacy/requests", json={"type": "delete", "contact": "0815550000"}).json()
-    access = client.post("/api/privacy/requests", json={"type": "access", "contact": "0815550000"}).json()
+    req = client.post("/api/contact", json={"topic": "privacy", "privacy_type": "delete", "contact": "0815550000"}).json()
+    access = client.post("/api/contact", json={"topic": "privacy", "privacy_type": "access", "contact": "0815550000"}).json()
     try:
         found = client.get(f"/api/admin/privacy-requests/{req['id']}/subject", headers=tokens["admin"]).json()
         assert found["orders"] == [order_id] and len(found["handoffs"]) == 1 and found["chat_logs"] == 1  # เจอแม้พิมพ์ต่างรูปแบบ
@@ -237,3 +238,58 @@ def test_handoff_queue_shows_masked_transcript_and_closes(tokens):
         assert client.patch(f"/api/admin/handoff/{h['id']}", headers=tokens["admin"], json={"status": "in_progress"}).status_code == 409
     finally:
         cleanup(sessions=[s])
+
+
+# ---------------- หน้าติดต่อทีมงาน (2026-10-18) ----------------
+def test_contact_form_validation():
+    base = {"contact": "line: c", "message": "สอบถามเรื่องไซส์ขวด"}
+    assert client.post("/api/contact", json={**base, "topic": "general", "consent": False}).status_code == 422  # §20.5
+    r = client.post("/api/contact", json={**base, "topic": "general", "consent": True, "message": "   "})
+    assert r.status_code == 422 and "message_required" in r.text
+    r = client.post("/api/contact", json={**base, "topic": "privacy"})
+    assert r.status_code == 422 and "privacy_type_required" in r.text
+    assert client.post("/api/privacy/requests", json={"type": "access", "contact": "line: c"}).status_code in (404, 405)  # รวมเข้าหน้าติดต่อแล้ว
+
+
+def test_contact_creates_masked_handoff_and_admin_sees_message(tokens):
+    urgent = client.post("/api/contact", json={"topic": "adverse_reaction", "contact": "0812223333", "consent": True,
+                                               "message": "ใช้แล้วผื่นขึ้น โทรกลับ 081-222-3333 นะ"}).json()
+    order = client.post("/api/contact", json={"topic": "order", "contact": "line: o", "consent": True, "message": "ยังไม่ได้ของ"}).json()
+    try:
+        assert urgent["priority"] == "urgent" and order["priority"] == "normal"
+        with connect() as c:
+            row = c.execute("SELECT reason, source, message, consent_id FROM handoff_requests WHERE id = %s", (urgent["id"],)).fetchone()
+        assert row["reason"] == "adverse_reaction" and row["source"] == "contact" and row["consent_id"] is not None
+        assert "081-222-3333" not in row["message"] and "[เบอร์โทร]" in row["message"]
+        items = {i["id"]: i for i in client.get("/api/admin/handoff", headers=tokens["admin"]).json()["items"]}
+        assert items[order["id"]]["reason"] == "complaint" and items[order["id"]]["message"] == "ยังไม่ได้ของ"
+        assert items[order["id"]]["transcript"] == []
+        assert "ยังไม่ได้ของ" not in jobs.handoff_message({**items[order["id"]], "id": order["id"]})  # ไม่ส่งข้อความลูกค้าเข้า Telegram
+    finally:
+        cleanup(handoff_ids=[urgent["id"], order["id"]])
+
+
+def test_contact_privacy_topic_needs_no_consent_and_masks():
+    p = client.post("/api/contact", json={"topic": "privacy", "privacy_type": "delete", "contact": "line: p",
+                                          "message": "ลบข้อมูลผม อีเมล a@b.co"})
+    try:
+        assert p.status_code == 201 and "ยืนยันตัวตน" in p.json()["message_th"]
+        with connect() as c:
+            row = c.execute("SELECT type, detail FROM privacy_requests WHERE id = %s", (p.json()["id"],)).fetchone()
+        assert row["type"] == "delete" and "a@b.co" not in row["detail"]
+    finally:
+        cleanup(privacy_ids=[p.json()["id"]])
+
+
+def test_purge_clears_contact_form_message():
+    with connect() as c:
+        h = c.execute("INSERT INTO handoff_requests (session_id, reason, contact, message, source, status, closed_at) VALUES "
+                      "(%s,'general','line: old','ข้อความเก่า','contact','closed', now() - interval '31 days') RETURNING id",
+                      (uuid.uuid4(),)).fetchone()["id"]
+    try:
+        with connect() as c:
+            purge_expired(c)
+        with connect() as c:
+            assert c.execute("SELECT contact, message FROM handoff_requests WHERE id = %s", (h,)).fetchone() == {"contact": None, "message": None}
+    finally:
+        cleanup(handoff_ids=[str(h)])

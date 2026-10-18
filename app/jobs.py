@@ -180,19 +180,21 @@ async def _notify_once(ctx: dict, table: str, ref_id: str, text_of) -> str:
 
 
 HANDOFF_REASON_TH = {"user_request": "ขอคุยกับทีมงาน", "repeated_unknown": "ไกด์ตอบไม่ได้ซ้ำ", "complaint": "ร้องเรียน/ปัญหาออเดอร์",
-                     "adverse_reaction": "แจ้งอาการผิดปกติหลังใช้", "privacy": "เรื่องข้อมูลส่วนบุคคล"}
+                     "adverse_reaction": "แจ้งอาการผิดปกติหลังใช้", "privacy": "เรื่องข้อมูลส่วนบุคคล",
+                     "general": "สอบถามทั่วไป"}
 
 
 def handoff_message(row: dict) -> str:
     origin = get_settings().ALLOWED_ORIGIN.rstrip("/")
     head = "🚨 ด่วน " if row["priority"] == "urgent" else ""
-    return (f"{head}ลูกค้าขอให้ทีมงานติดต่อกลับ #{str(row['id'])[:8]} · {HANDOFF_REASON_TH.get(row['reason'], row['reason'])}\n"
+    via = " (หน้าติดต่อ)" if row.get("source") == "contact" else ""  # ไม่ส่งข้อความของลูกค้าเข้า Telegram — ดูในหน้าแอดมิน
+    return (f"{head}ลูกค้าขอให้ทีมงานติดต่อกลับ{via} #{str(row['id'])[:8]} · {HANDOFF_REASON_TH.get(row['reason'], row['reason'])}\n"
             f"{origin}/admin?handoff={row['id']}")
 
 
 def privacy_message(row: dict) -> str:
     origin = get_settings().ALLOWED_ORIGIN.rstrip("/")
-    return f"คำขอใช้สิทธิ์ PDPA #{str(row['id'])[:8]} · ประเภท {row['type']} (ตอบภายใน 7 วัน)\n{origin}/admin?privacy={row['id']}"
+    return f"เรื่องข้อมูลส่วนตัว #{str(row['id'])[:8]} · ประเภท {row['type']} (ตอบภายใน 7 วัน)\n{origin}/admin?privacy={row['id']}"
 
 
 async def notify_handoff(ctx: dict, handoff_id: str) -> str:

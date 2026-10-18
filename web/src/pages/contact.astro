@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactForm from '../components/ContactForm';
+import { getPrivacyNotice } from '../lib/api';
+
+// หน้าติดต่อทีมงาน — ส่งข้อความเข้าคิว "ข้อความลูกค้า" ในหน้าแอดมิน (แจ้งเตือนทาง Telegram)
+const n = await getPrivacyNotice();
+---
+
+<Base title="ติดต่อเรา — Secret Perfume" description="ส่งข้อความถึงทีมงาน Secret Perfume">
+  <div class="max-w-xl">
+    <h1 class="mb-2 text-2xl font-semibold">ติดต่อเรา</h1>
+    <p class="mb-6 text-sm text-stone-600">ส่งข้อความถึงทีมงาน แล้วเราจะติดต่อกลับทางช่องทางที่คุณให้ไว้ · ถ้าอยากถามเรื่องกลิ่น ลอง<a href="/builder" class="underline">ถาม AI ไกด์</a>ได้ทันที</p>
+    <noscript><p>แบบฟอร์มนี้ต้องเปิด JavaScript</p></noscript>
+    <ContactForm client:only="react" sla={n.handoff_sla} adverseText={n.adverse_reaction_th} />
+  </div>
+</Base>

@@ -12,6 +12,7 @@ const nav = [
   { href: '/builder', label: 'ปรุงน้ำหอม' },
   { href: '/ingredients', label: 'คลังวัตถุดิบ' },
   { href: '/my-orders', label: 'ออเดอร์ของฉัน' },
+  { href: '/contact', label: 'ติดต่อเรา' },
 ];
 ---
 
@@ -39,5 +40,10 @@ const nav = [
     <main class="mx-auto max-w-5xl px-4 pb-16">
       <slot />
     </main>
+    <footer class="mx-auto flex max-w-5xl flex-wrap gap-4 border-t border-stone-200 px-4 py-6 text-xs text-stone-500">
+      <span>Secret Perfume (เว็บสาธิต)</span>
+      <a href="/contact" class="underline">ติดต่อเรา</a>
+      <a href="/privacy" class="underline">ประกาศความเป็นส่วนตัว</a>
+    </footer>
   </body>
 </html>

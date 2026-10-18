@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import PrivacyRequestForm from '../components/PrivacyRequestForm';
 import { getPrivacyNotice } from '../lib/api';
 
 // ประกาศความเป็นส่วนตัว (PRD §20.5–20.8) — ตัวเลขทั้งหมดมาจาก backend ตอน build (/api/privacy/notice)
@@ -9,10 +8,10 @@ const n = await getPrivacyNotice();
 const d = n.retention_days;
 const rows = [
   ['ชื่อเรียก และช่องทางติดต่อ (ตอนสั่งซื้อ)', 'ติดต่อเรื่องคำสั่งซื้อ', `${d.order_contact} วัน`, 'ไม่ส่ง'],
-  ['ช่องทางติดต่อ (ตอนขอให้ทีมงานติดต่อกลับ)', 'ติดต่อกลับเรื่องที่ขอ', `${d.handoff_contact_after_close} วันหลังปิดเรื่อง และไม่เกิน ${d.contact_max} วันนับจากวันที่ขอ`, 'ไม่ส่ง'],
+  ['ช่องทางติดต่อและข้อความ (ตอนขอให้ทีมงานติดต่อกลับ / หน้าติดต่อเรา)', 'ติดต่อกลับเรื่องที่ขอ', `${d.handoff_contact_after_close} วันหลังปิดเรื่อง และไม่เกิน ${d.contact_max} วันนับจากวันที่ขอ`, 'ไม่ส่ง'],
   ['ข้อความแชทกับไกด์', 'ให้คำแนะนำกลิ่น และตรวจคุณภาพคำตอบ', `${d.chat} วัน`, 'ส่ง (หลังปิดเบอร์/อีเมล/เลขบัตร/บัญชีโซเชียล)'],
   ['สูตรน้ำหอม (ไม่ผูกตัวตน)', 'ให้สั่งสูตรเดิมซ้ำได้', `${d.blend} วัน`, 'ส่งได้ (ไม่มีข้อมูลระบุตัวตน)'],
-  ['ช่องทางติดต่อและรายละเอียดในคำขอใช้สิทธิ์', 'ตอบคำขอของคุณ', `${d.privacy_contact_after_resolve} วันหลังดำเนินการเสร็จ (คำขอลบ: ลบทันที) และไม่เกิน ${d.contact_max} วัน`, 'ไม่ส่ง'],
+  ['ช่องทางติดต่อและรายละเอียด เมื่อติดต่อเรื่องข้อมูลส่วนตัว', 'ตอบคำขอของคุณ', `${d.privacy_contact_after_resolve} วันหลังดำเนินการเสร็จ (คำขอลบ: ลบทันที) และไม่เกิน ${d.contact_max} วัน`, 'ไม่ส่ง'],
   ['IP address', 'กันการใช้งานผิดปกติ (จำกัดจำนวนครั้ง)', '1 นาที', 'ไม่ส่ง'],
 ];
 ---
@@ -26,7 +25,7 @@ const rows = [
 
     <section>
       <h2 class="text-base font-semibold">ผู้ควบคุมข้อมูล</h2>
-      <p>ผู้พัฒนาโปรเจกต์ Secret Perfume (เว็บสาธิต) · ติดต่อเรื่องข้อมูลส่วนบุคคลผ่าน<a href="#request" class="underline">แบบฟอร์มด้านล่าง</a></p>
+      <p>ผู้พัฒนาโปรเจกต์ Secret Perfume (เว็บสาธิต) · ติดต่อเรื่องข้อมูลส่วนบุคคลผ่าน<a href="/contact?topic=privacy" class="underline">หน้าติดต่อเรา</a></p>
     </section>
 
     <section>
@@ -67,7 +66,8 @@ const rows = [
       <h2 class="text-base font-semibold">สิทธิ์ของคุณ</h2>
       <p class="mb-3">คุณขอดู ขอลบ ขอแก้ไขข้อมูล หรือถอนความยินยอมได้ตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562
         · เพื่อกันคนอื่นขอลบหรือขอดูข้อมูลของคุณ ทีมงานจะติดต่อกลับทางช่องทางที่ให้ไว้เพื่อยืนยันตัวตนก่อนดำเนินการ</p>
-      <PrivacyRequestForm client:visible responseDays={n.privacy_response_days} />
+      <p><a href="/contact?topic=privacy" class="inline-block rounded bg-stone-900 px-4 py-2 text-white no-underline" data-testid="privacy-contact-link">ติดต่อทีมงานเรื่องข้อมูลส่วนตัว</a>
+        <span class="ml-2 text-stone-500">ตอบกลับภายใน {n.privacy_response_days} วัน</span></p>
     </section>
   </article>
 </Base>

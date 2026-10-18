@@ -220,16 +220,18 @@ export interface PrivacyNotice {
     privacy_contact_after_resolve: number; contact_max: number };
   handoff_sla: string;
   privacy_response_days: number;
+  adverse_reaction_th: string;
 }
 export const getPrivacyNotice = () => getJson<PrivacyNotice>('/api/privacy/notice');
 
-// ---- ส่งต่อทีมงาน (§22.5) / ขอใช้สิทธิ์ PDPA (§20.6) ----
+// ---- ส่งต่อทีมงานจากแชท (§22.5) / หน้าติดต่อ (รวมเรื่องข้อมูลส่วนตัว §20.6) ----
 export type HandoffReason = 'user_request' | 'repeated_unknown' | 'complaint' | 'adverse_reaction';
 export const requestHandoff = (input: { session_id: string; reason: HandoffReason; contact: string; consent: boolean }) =>
   sendJson<{ id: string; priority: string; message_th: string }>('/api/handoff', input);
 export type PrivacyType = 'access' | 'delete' | 'correct' | 'withdraw_consent';
-export const requestPrivacy = (input: { type: PrivacyType; contact: string; detail?: string }) =>
-  sendJson<{ id: string; message_th: string }>('/api/privacy/requests', input);
+export type ContactTopic = 'general' | 'order' | 'adverse_reaction' | 'privacy';
+export const sendContact = (input: { topic: ContactTopic; privacy_type?: PrivacyType; message: string; contact: string; consent: boolean }) =>
+  sendJson<{ id: string; message_th: string }>('/api/contact', input);
 
 // ---- ค้นหาด้วยความรู้สึก (F8) ----
 export async function searchByMood(q: string): Promise<{ ok: true; items: (Ingredient & { score: number })[] } | { ok: false; message: string }> {

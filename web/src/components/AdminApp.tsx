@@ -25,15 +25,15 @@ function saveSession(s: Session | null) {
   } catch { /* ไม่มี storage ก็ใช้แค่ในหน่วยความจำ */ }
 }
 
-type Tab = 'orders' | 'ingredients' | 'kb' | 'handoff' | 'privacy';
+type Tab = 'orders' | 'ingredients' | 'kb' | 'handoff';
 const STATUS_TH = { new: 'ใหม่', paid: 'ชำระแล้ว', mixing: 'กำลังผสม', shipped: 'จัดส่งแล้ว' } as const;
 const NEXT = { new: 'paid', paid: 'mixing', mixing: 'shipped' } as const;
 
-// ลิงก์จาก Telegram: /admin?id= (ออเดอร์), ?handoff=, ?privacy= -> เปิดแท็บที่ตรงกัน
+// ลิงก์จาก Telegram: /admin?id= (ออเดอร์), ?handoff= / ?privacy= -> แท็บข้อความลูกค้า
 function startTab(role: Session['role']): Tab {
   if (role !== 'admin') return 'ingredients';
   const q = new URLSearchParams(location.search);
-  return q.has('handoff') ? 'handoff' : q.has('privacy') ? 'privacy' : 'orders';
+  return q.has('handoff') || q.has('privacy') ? 'handoff' : 'orders';
 }
 
 export default function AdminApp() {
@@ -54,7 +54,7 @@ export default function AdminApp() {
   if (!session) return <Login onDone={(s) => { setSession(s); setNotice(''); setTab(startTab(s.role)); }} notice={notice} />;
 
   const tabs: [Tab, string][] = session.role === 'admin'
-    ? [['orders', 'ออเดอร์'], ['handoff', 'ส่งต่อทีมงาน'], ['privacy', 'คำขอ PDPA'], ['ingredients', 'คลังวัตถุดิบ'], ['kb', 'เผยแพร่คลัง']]
+    ? [['orders', 'ออเดอร์'], ['handoff', 'ข้อความลูกค้า'], ['ingredients', 'คลังวัตถุดิบ'], ['kb', 'เผยแพร่คลัง']]
     : [['ingredients', 'คลังวัตถุดิบ']];
 
   return (
@@ -71,8 +71,7 @@ export default function AdminApp() {
       {tab === 'orders' && <Orders call={call} />}
       {tab === 'ingredients' && <Ingredients call={call} />}
       {tab === 'kb' && <Publish call={call} />}
-      {tab === 'handoff' && <HandoffQueue call={call} />}
-      {tab === 'privacy' && <PrivacyQueue call={call} />}
+      {tab === 'handoff' && <><HandoffQueue call={call} /><PrivacyQueue call={call} /></>}
     </div>
   );
 }
@@ -244,9 +243,10 @@ function Field({ label, wide, children }: { label: string; wide?: boolean; child
 }
 
 type HandoffItem = { id: string; reason: string; priority: 'normal' | 'urgent'; contact: string | null; status: string; created_at: string;
+  message: string | null; source: 'chat' | 'contact';
   transcript: { role: string; text: string; answer_type: string | null }[] };
 const REASON_TH: Record<string, string> = { user_request: 'ขอคุยกับทีมงาน', repeated_unknown: 'ไกด์ตอบไม่ได้ซ้ำ', complaint: 'ร้องเรียน/ปัญหาออเดอร์',
-  adverse_reaction: 'แจ้งอาการผิดปกติ', privacy: 'ข้อมูลส่วนบุคคล' };
+  adverse_reaction: 'แจ้งอาการผิดปกติ', privacy: 'ข้อมูลส่วนบุคคล', general: 'สอบถามทั่วไป' };
 
 function HandoffQueue({ call }: { call: Call }) {
   const [items, setItems] = useState<HandoffItem[]>([]);
@@ -256,18 +256,21 @@ function HandoffQueue({ call }: { call: Call }) {
   const setStatus = async (id: string, status: string) => { await call('PATCH', `/api/admin/handoff/${id}`, { status }); load(); };
   return (
     <section className="space-y-2 text-sm" data-testid="admin-handoff">
-      <p className="text-stone-500">เคสด่วน (แจ้งอาการผิดปกติ) ขึ้นก่อน · ช่องทางติดต่อถูกลบอัตโนมัติ 30 วันหลังปิดเรื่อง</p>
+      <h2 className="font-semibold">ขอให้ติดต่อกลับ</h2>
+      <p className="text-stone-500">จากแชท AI ไกด์และหน้าติดต่อเรา · เคสด่วน (แจ้งอาการผิดปกติ) ขึ้นก่อน · ช่องทางติดต่อและข้อความถูกลบอัตโนมัติ 30 วันหลังปิดเรื่อง</p>
       {items.map((h) => (
         <div key={h.id} data-handoff={h.id} data-status={h.status}
           className={'rounded border p-3 ' + (h.priority === 'urgent' ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-white')}>
           <div className="flex flex-wrap items-center gap-2">
             {h.priority === 'urgent' && <span className="rounded bg-red-600 px-1.5 text-xs text-white">ด่วน</span>}
             <span className="font-medium">{REASON_TH[h.reason] ?? h.reason}</span>
+            <span className="rounded bg-stone-100 px-1.5 text-xs text-stone-600">{h.source === 'contact' ? 'หน้าติดต่อ' : 'แชท'}</span>
             <span className="text-stone-500">{new Date(h.created_at).toLocaleString('th-TH')} · ติดต่อ: {h.contact ?? '(ลบแล้ว)'} · {h.status}</span>
-            <button type="button" className="underline" onClick={() => setOpen(open === h.id ? null : h.id)}>บทสนทนา ({h.transcript.length})</button>
+            {h.source === 'chat' && <button type="button" className="underline" onClick={() => setOpen(open === h.id ? null : h.id)}>บทสนทนา ({h.transcript.length})</button>}
             {h.status === 'open' && <button type="button" onClick={() => setStatus(h.id, 'in_progress')} className="rounded border border-stone-400 px-2 text-xs">รับเรื่อง</button>}
             {h.status !== 'closed' && <button type="button" onClick={() => setStatus(h.id, 'closed')} className="rounded border border-stone-400 px-2 text-xs" data-close={h.id}>ปิดเรื่อง</button>}
           </div>
+          {h.message && <p className="mt-1 whitespace-pre-line text-stone-700" data-message={h.id}>{h.message}</p>}
           {open === h.id && (
             <ol className="mt-2 space-y-1 border-l-2 border-stone-200 pl-3 text-xs">
               {h.transcript.map((t, i) => <li key={i}><b>{t.role === 'user' ? 'ลูกค้า' : 'ไกด์'}:</b> {t.text}</li>)}
@@ -276,7 +279,7 @@ function HandoffQueue({ call }: { call: Call }) {
           )}
         </div>
       ))}
-      {items.length === 0 && <p>ยังไม่มีคำขอ</p>}
+      {items.length === 0 && <p>ยังไม่มีข้อความ</p>}
     </section>
   );
 }
@@ -312,8 +315,9 @@ function PrivacyQueue({ call }: { call: Call }) {
     load();
   }
   return (
-    <section className="space-y-2 text-sm" data-testid="admin-privacy">
-      <p className="text-stone-500">ตอบภายใน 7 วัน · <b>ยืนยันตัวตนผู้ขอก่อนเสมอ</b> (ติดต่อกลับทางช่องทางที่ให้ไว้) · การลบจะลบออเดอร์ ความยินยอม คำขอติดต่อกลับ และแชทที่ผูกกัน และบันทึกใน audit log</p>
+    <section className="mt-8 space-y-2 text-sm" data-testid="admin-privacy">
+      <h2 className="font-semibold">เรื่องข้อมูลส่วนตัว</h2>
+      <p className="text-stone-500">ลูกค้าเลือกหัวข้อนี้ในหน้าติดต่อเรา · ตอบภายใน 7 วัน · <b>ยืนยันตัวตนผู้ขอก่อนเสมอ</b> (ติดต่อกลับทางช่องทางที่ให้ไว้) · การลบจะลบออเดอร์ ความยินยอม คำขอติดต่อกลับ และแชทที่ผูกกัน และบันทึกใน audit log</p>
       {items.map((p) => (
         <div key={p.id} data-privacy={p.id} data-status={p.status} className="rounded border border-stone-200 bg-white p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -338,7 +342,7 @@ function PrivacyQueue({ call }: { call: Call }) {
           {(found[p.id] || p.resolution_note) && <p className="mt-1 text-xs" data-result={p.id}>{found[p.id] ?? p.resolution_note}</p>}
         </div>
       ))}
-      {items.length === 0 && <p>ยังไม่มีคำขอ</p>}
+      {items.length === 0 && <p>ยังไม่มีเรื่องข้อมูลส่วนตัว</p>}
     </section>
   );
 }

@@ -30,7 +30,7 @@ def purge_expired(conn: psycopg.Connection) -> dict[str, int]:
         "DELETE FROM chat_logs WHERE created_at < now() - make_interval(days => %s)", (s.RETENTION_DAYS_CHAT,)).rowcount
     # ตัด consent_id ออกในคำสั่งเดียวกัน — FK handoff_requests.consent_id -> consents ไม่งั้นลบ consent ไม่ได้
     handoffs = [str(r["id"]) for r in conn.execute(
-        "UPDATE handoff_requests SET contact = NULL, consent_id = NULL WHERE contact IS NOT NULL AND ("
+        "UPDATE handoff_requests SET contact = NULL, message = NULL, consent_id = NULL WHERE (contact IS NOT NULL OR message IS NOT NULL) AND ("
         "(status = 'closed' AND closed_at < now() - make_interval(days => %s)) "
         "OR created_at < now() - make_interval(days => %s)) RETURNING id", (HANDOFF_CONTACT_DAYS, MAX_CONTACT_DAYS))]
     counts["handoff_contacts"] = len(handoffs)

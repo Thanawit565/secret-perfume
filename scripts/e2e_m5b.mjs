@@ -1,4 +1,4 @@
-// e2e M5b: แชทแจ้งอาการ -> ฟอร์มติดต่อกลับ · /privacy -> คำขอลบ · แอดมิน: คิวด่วน + บทสนทนา + ค้น/ลบข้อมูล
+// e2e M5b: แชทแจ้งอาการ -> ฟอร์มติดต่อกลับ · หน้าติดต่อเรา -> ข้อความ + ขอลบข้อมูล · แอดมิน: คิวด่วน + บทสนทนา + ค้น/ลบข้อมูล
 // ต้องเปิด API :7860 และ `astro preview` :4321 (ไม่ต้องเปิด worker — กันข้อความทดสอบเด้งเข้า Telegram จริง)
 // และรัน scripts/e2e_admin_fixture.py setup ก่อน (teardown หลังจบ)
 import { readFileSync } from 'node:fs';
@@ -36,48 +36,74 @@ try {
   await b.click('[data-testid="handoff-form"] button[type="submit"]');
   check(await b.waitFor(`document.querySelector('[data-testid="handoff-done"]')?.innerText.includes('ติดต่อกลับ')`), 'ส่งเรื่องแล้วบอกเวลาตอบกลับตามจริง');
 
-  // 2) /privacy: ส่งคำขอลบข้อมูล
+  // 2) หน้าติดต่อเรา: ข้อความทั่วไป (ต้องยินยอม) + เรื่องข้อมูลส่วนตัว (ขอลบ)
   await b.goto(`${WEB}/privacy`);
-  await b.waitFor(`!!document.querySelector('[data-testid="privacy-form"]')`);
   check(await b.js(`document.body.innerText.includes('สิงคโปร์') && document.body.innerText.includes('72 ชั่วโมง') && !!document.querySelector('[data-testid="notice-version"]')`),
     'หน้า /privacy มีที่ตั้งข้อมูล, การแจ้งเหตุรั่ว 72 ชม., เวอร์ชันประกาศ');
-  await b.click('[data-testid="privacy-form"] input[value="delete"]');
-  await typeUntilReady('input[aria-label="ช่องทางติดต่อที่เคยให้ไว้"]', CONTACT, '[data-testid="privacy-form"] button[type="submit"]');
-  await b.click('[data-testid="privacy-form"] input[value="delete"]');  // เลือกซ้ำหลัง hydrate
-  await b.click('[data-testid="privacy-form"] button[type="submit"]');
-  check(await b.waitFor(`document.querySelector('[data-testid="privacy-done"]')?.innerText.includes('7 วัน')`), 'ส่งคำขอลบแล้วบอกกรอบเวลา 7 วัน');
+  check(await b.js(`!document.querySelector('[data-testid="privacy-form"]') && document.querySelector('[data-testid="privacy-contact-link"]')?.getAttribute('href') === '/contact?topic=privacy'`),
+    'หน้า /privacy ไม่มีฟอร์มแยก ชี้ไปหน้าติดต่อเรา');
+  check(await b.js(`[...document.querySelectorAll('header nav a, footer a')].some(a => a.getAttribute('href') === '/contact') && [...document.querySelectorAll('footer a')].some(a => a.getAttribute('href') === '/privacy')`),
+    'เมนูมี "ติดต่อเรา" และท้ายเว็บมีลิงก์ประกาศความเป็นส่วนตัว');
+
+  await b.goto(`${WEB}/contact`);
+  check(await b.waitFor(`!!document.querySelector('[data-testid="contact-form"]')`), 'เปิดหน้าติดต่อเราได้');
+  check(await b.js(`document.querySelector('[data-testid="contact-form"] input[name="consent"]').checked === false`), 'ช่องยินยอมในหน้าติดต่อไม่ได้ติ๊กไว้ล่วงหน้า');
+  await b.click('[data-testid="contact-form"] input[value="adverse_reaction"]');
+  check(await b.waitFor(`document.querySelector('[data-testid="adverse-note"]')?.innerText.includes('1669')`), 'เลือกอาการผิดปกติ -> แสดงคำแนะนำเดียวกับแชท');
+  await b.click('[data-testid="contact-form"] input[value="general"]');
+  await b.type('textarea[aria-label="ข้อความ"]', `สอบถามไซส์ขวด (e2e${S.run})`);
+  await b.type('input[aria-label="ช่องทางติดต่อกลับ"]', CONTACT);
+  check(await b.js(`document.querySelector('[data-testid="contact-form"] button[type="submit"]').disabled`), 'ยังไม่ยินยอม -> ส่งข้อความไม่ได้');
+  await b.click('[data-testid="contact-form"] input[name="consent"]');
+  await b.waitFor(`!document.querySelector('[data-testid="contact-form"] button[type="submit"]').disabled`, 3000);
+  await b.click('[data-testid="contact-form"] button[type="submit"]');
+  check(await b.waitFor(`document.querySelector('[data-testid="contact-done"]')?.innerText.includes('ติดต่อกลับ')`), 'ส่งข้อความทั่วไปแล้วบอกเวลาตอบกลับ');
+
+  await b.goto(`${WEB}/contact?topic=privacy`);
+  check(await b.waitFor(`document.querySelector('[data-testid="contact-form"] input[value="privacy"]')?.checked === true`), '?topic=privacy เลือกหัวข้อข้อมูลส่วนตัวให้');
+  check(await b.js(`!document.querySelector('[data-testid="contact-form"] input[name="consent"]')`), 'หัวข้อข้อมูลส่วนตัวไม่บังคับยินยอม (ใช้สิทธิ์ตามกฎหมาย)');
+  await b.click('[data-testid="contact-form"] input[value="delete"]');
+  await b.type('input[aria-label="ช่องทางติดต่อกลับ"]', CONTACT);
+  await b.waitFor(`!document.querySelector('[data-testid="contact-form"] button[type="submit"]').disabled`, 3000);
+  await b.click('[data-testid="contact-form"] button[type="submit"]');
+  check(await b.waitFor(`document.querySelector('[data-testid="contact-done"]')?.innerText.includes('7 วัน')`), 'ส่งเรื่องขอลบแล้วบอกกรอบเวลา 7 วัน');
 
   // 3) แอดมิน: คิวส่งต่อทีมงาน
+  await b.goto(`${WEB}/admin?handoff=1`);
+  await b.js(`sessionStorage.clear(); true`);
   await b.goto(`${WEB}/admin?handoff=1`);
   await b.waitFor(`!!document.querySelector('[data-testid="admin-login"]')`);
   await b.type('input[aria-label="อีเมล"]', S.admin.email);
   await b.type('input[aria-label="รหัสผ่าน"]', S.admin.password);
   await b.click('[data-testid="admin-login"] button[type="submit"]');
-  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-handoff"]')`), 'ลิงก์ ?handoff= เปิดแท็บส่งต่อทีมงานทันที');
-  const mine = `[...document.querySelectorAll('[data-handoff]')].find(e => e.innerText.includes('e2e${S.run}'))`;
+  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-handoff"]')`), 'ลิงก์ ?handoff= เปิดแท็บข้อความลูกค้าทันที');
+  check(await b.js(`!document.querySelector('[data-tab="privacy"]')`), 'ไม่มีแท็บคำขอ PDPA แยก');
+  const mine = `[...document.querySelectorAll('[data-handoff]')].find(e => e.innerText.includes('e2e${S.run}') && e.innerText.includes('แชท'))`;
+  const fromPage = `[...document.querySelectorAll('[data-handoff]')].find(e => e.innerText.includes('e2e${S.run}') && e.innerText.includes('หน้าติดต่อ'))`;
+  check(await b.waitFor(`!!${fromPage} && ${fromPage}.innerText.includes('สอบถามไซส์ขวด') && ${fromPage}.innerText.includes('สอบถามทั่วไป')`), 'ข้อความจากหน้าติดต่อขึ้นในคิวพร้อมหัวข้อและข้อความ');
   check(await b.waitFor(`!!${mine} && ${mine}.innerText.includes('ด่วน')`), 'เคสแจ้งอาการขึ้นเป็น "ด่วน"');
   await b.js(`[...${mine}.querySelectorAll('button')].find(x => x.innerText.startsWith('บทสนทนา')).click()`);
   check(await b.waitFor(`${mine}.innerText.includes('ผื่นขึ้นที่คอ') && ${mine}.innerText.includes('ไกด์:')`), 'เปิดดูบทสนทนาที่บันทึกไว้ได้');
   await b.shot(SHOTS, 'admin-handoff');
 
-  // 4) แอดมิน: คำขอ PDPA -> ค้น -> ลบ
-  await b.click('[data-tab="privacy"]');
+  // 4) แอดมิน: เรื่องข้อมูลส่วนตัว (แท็บเดียวกัน) -> ค้น -> ลบ
   // หลังลบ ช่องทางติดต่อของคำขอถูกล้าง -> จำ id ไว้ตั้งแต่ตอนเจอครั้งแรก
   const findReq = `[...document.querySelectorAll('[data-privacy]')].find(e => e.innerText.includes('e2e${S.run}'))`;
   await b.waitFor(`!!${findReq}`);
   const reqId = await b.js(`${findReq}?.dataset.privacy`);
   const req = `document.querySelector('[data-privacy="${reqId}"]')`;
-  check(await b.waitFor(`!!${req}`), 'เห็นคำขอลบในคิว PDPA พร้อมวันครบกำหนด');
+  check(await b.waitFor(`!!${req}`), 'เห็นเรื่องขอลบในส่วนข้อมูลส่วนตัว พร้อมวันครบกำหนด');
   await b.js(`${req}.querySelector('[data-lookup]').click()`);
-  check(await b.waitFor(`${req}.innerText.includes('ขอติดต่อกลับ 1')`), 'ค้นข้อมูลของผู้ขอเจอ (คำขอติดต่อกลับ 1 รายการ)');
+  check(await b.waitFor(`${req}.innerText.includes('ขอติดต่อกลับ 2')`), 'ค้นข้อมูลของผู้ขอเจอ (ขอติดต่อกลับ 2 รายการ: แชท + หน้าติดต่อ)');
   check(await b.js(`${req}.querySelector('[data-delete]').disabled`), 'ยังไม่ยืนยันตัวตน -> ปุ่มลบกดไม่ได้');
   await b.js(`window.confirm = () => true; ${req}.querySelector('[data-verify]').click()`);
   check(await b.waitFor(`!!${req}?.querySelector('[data-verified]') && !${req}.querySelector('[data-delete]').disabled`), 'ยืนยันตัวตนแล้ว -> ปุ่มลบใช้ได้');
   await b.js(`window.confirm = () => true; ${req}.querySelector('[data-delete]').click()`);  // ยืนยันกล่อง "ย้อนกลับไม่ได้"
   check(await b.waitFor(`${req}?.dataset.status === 'resolved'`), 'กดลบ -> คำขอเปลี่ยนเป็น resolved');
-  check(await b.waitFor(`${req}.innerText.includes('handoff_requests 1')`), 'ผลการลบระบุจำนวนที่ลบจริง');
+  check(await b.waitFor(`${req}.innerText.includes('handoff_requests 2')`), 'ผลการลบระบุจำนวนที่ลบจริง');
+  await b.click('[data-tab="orders"]');
   await b.click('[data-tab="handoff"]');
-  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-handoff"]') && !${mine}`, 5000), 'เคสติดต่อกลับของผู้ขอหายจากคิวแล้ว');
+  check(await b.waitFor(`!!document.querySelector('[data-testid="admin-handoff"]') && !${mine} && !${fromPage}`, 5000), 'เคสติดต่อกลับของผู้ขอหายจากคิวแล้ว');
   await b.shot(SHOTS, 'admin-privacy');
 } finally {
   b.close();

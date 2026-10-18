@@ -155,7 +155,7 @@ function Assistant({ t, addStatus, onAdd, nameOf, sessionId }: { t: Turn; sessio
       )}
 
       {r?.handoff?.reason === 'privacy' ? (
-        <a href="/privacy#request" className="mt-2 inline-block rounded border border-stone-400 bg-white px-2 py-1 text-xs underline">ไปที่ฟอร์มขอใช้สิทธิ์ข้อมูลส่วนบุคคล</a>
+        <a href="/contact?topic=privacy" className="mt-2 inline-block rounded border border-stone-400 bg-white px-2 py-1 text-xs underline">ติดต่อทีมงานเรื่องข้อมูลส่วนตัว</a>
       ) : (r?.answer_type === 'handoff' || r?.offer_handoff) && (
         <HandoffForm sessionId={sessionId} reason={handoffReason(r)} />
       )}

@@ -172,7 +172,7 @@ def publish(body: PublishIn, user: dict = Depends(ADMINS), conn: psycopg.Connect
 def list_handoff(status: Literal["open", "in_progress", "closed"] | None = None, user: dict = Depends(ADMINS),
                  conn: psycopg.Connection = Depends(get_conn)) -> dict:
     rows = conn.execute(
-        "SELECT id, session_id, reason, priority, contact, status, assigned_to, created_at, closed_at FROM handoff_requests "
+        "SELECT id, session_id, reason, priority, contact, message, source, status, assigned_to, created_at, closed_at FROM handoff_requests "
         + ("WHERE status = %s " if status else "") + "ORDER BY (priority = 'urgent') DESC, created_at DESC LIMIT 200",
         (status,) if status else ()).fetchall()
     sessions = [r["session_id"] for r in rows]
